@@ -1,7 +1,8 @@
 # Pinned Muse Code 1.4.1 `muse --help` root option inventory.
 # `muse resume --help` adds only --last; root options may appear on either
-# side of resume. Cardinality: exactly resume | resume --last |
-# resume <session-ref>; any second positional refuses. `-w, --worktree`
+# side of resume. Cardinality: exactly resume --last |
+# resume <session-ref>; bare `resume` is the picker form and stays refused
+# (contract r2 section 2); any second positional refuses. `-w, --worktree`
 # takes an optional value (off|create|existing) and is classified in code.
 --agents	required
 --provider	required
