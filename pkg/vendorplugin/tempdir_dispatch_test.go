@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // tempDirVendorWitnesses are the six invalid spellings the round-2 vendor

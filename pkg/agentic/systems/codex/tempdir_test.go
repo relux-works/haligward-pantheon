@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // Witness suffixes for the narrowing mutants in

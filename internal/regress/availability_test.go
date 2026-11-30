@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/providerlimits"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/providerlimits"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // CLASS 3 — an availability verdict derived from a real state file.

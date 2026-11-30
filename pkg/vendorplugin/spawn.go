@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/inferenceengine"
-	"github.com/relux-works/archon-pantheon/pkg/plugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/inferenceengine"
+	"github.com/relux-works/haligward-pantheon/pkg/plugin"
 )
 
 // preflightTimeout bounds every Preflightable.Preflight call BuildLaunch

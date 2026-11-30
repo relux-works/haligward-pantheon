@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/systems/claude"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/claude"
 )
 
 // sealRev5EnvSystem is a public-plugin fixture: the real Claude plugin with

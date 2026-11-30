@@ -8,8 +8,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 func TestBuildLaunchWithEnvironmentSystemsAndModes(t *testing.T) {

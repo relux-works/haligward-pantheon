@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	_ "github.com/relux-works/archon-pantheon/pkg/agentic/systems/claude"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	_ "github.com/relux-works/haligward-pantheon/pkg/agentic/systems/claude"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // The verdict seam, and mostly its NEGATIVES.

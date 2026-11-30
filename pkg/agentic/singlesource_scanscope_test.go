@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/gosources"
+	"github.com/relux-works/haligward-pantheon/internal/gosources"
 )
 
 // This file holds the guard's SCAN SCOPE — which directories the walk descends

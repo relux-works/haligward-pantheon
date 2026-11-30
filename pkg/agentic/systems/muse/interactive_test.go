@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/nativeargs"
-	"github.com/relux-works/archon-pantheon/internal/paritycase"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/nativeargs"
+	"github.com/relux-works/haligward-pantheon/internal/paritycase"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 const verifiedMuseRelease = "1.4.1"

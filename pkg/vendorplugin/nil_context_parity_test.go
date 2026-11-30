@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // Regression for nil-carrier parity across the entire declared launch surface,

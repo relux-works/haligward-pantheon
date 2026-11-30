@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 func writeProbeStub(t *testing.T, body string) string {

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
 )
 
 func TestDarwinStartTimeIdentityBytesNarrowingMutantIsKilled(t *testing.T) {

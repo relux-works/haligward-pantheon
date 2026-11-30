@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/gatewayadmission"
-	"github.com/relux-works/archon-pantheon/pkg/runtimecatalog"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/gatewayadmission"
+	"github.com/relux-works/haligward-pantheon/pkg/runtimecatalog"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // The launcher's sorted-name/token-last environment and a shuffled copy pass; duplicate ordinary names refuse.

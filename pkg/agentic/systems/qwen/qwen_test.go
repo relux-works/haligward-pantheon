@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/paritycase"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/paritycase"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // This file holds the plugin's declaration and the surfaces no golden pins:

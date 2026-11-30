@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/argvguard"
-	"github.com/relux-works/archon-pantheon/internal/gosources"
+	"github.com/relux-works/haligward-pantheon/internal/argvguard"
+	"github.com/relux-works/haligward-pantheon/internal/gosources"
 )
 
 // This file is the codex half of "ONE argv construction site".

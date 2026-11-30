@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // THIS FILE IS THE ONE PLACE QWEN CLI FLAGS ARE SPELLED.

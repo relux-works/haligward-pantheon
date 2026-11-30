@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/providerquota"
+	"github.com/relux-works/haligward-pantheon/pkg/providerquota"
 )
 
 var _ providerquota.Reader = (*System)(nil)

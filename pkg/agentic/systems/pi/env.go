@@ -1,7 +1,7 @@
 package pi
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // Pi inherits the parent environment unfiltered. This preserves

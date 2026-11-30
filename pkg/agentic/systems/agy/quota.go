@@ -3,7 +3,7 @@ package agy
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/relux-works/archon-pantheon/pkg/providerquota"
+	"github.com/relux-works/haligward-pantheon/pkg/providerquota"
 	"path/filepath"
 	"time"
 )

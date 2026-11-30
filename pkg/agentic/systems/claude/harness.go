@@ -1,8 +1,8 @@
 package claude
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/harnessapi"
-	"github.com/relux-works/archon-pantheon/pkg/harnessvalue"
+	"github.com/relux-works/haligward-pantheon/pkg/harnessapi"
+	"github.com/relux-works/haligward-pantheon/pkg/harnessvalue"
 )
 
 // ClaudeCodeHarnessID is the canonical Curator harness identifier for Claude Code.

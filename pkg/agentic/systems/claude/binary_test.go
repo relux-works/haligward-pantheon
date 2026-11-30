@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // Claude resolves one way — PATH — so this file is short on purpose. What it

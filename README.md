@@ -1,7 +1,17 @@
-# skill-agents-management
+# Haligward Pantheon
 
-A skill plus one CLI — **`agents-management`** — for spawning and managing
-heterogeneous agentic systems and the model vendors behind them.
+Module: `github.com/relux-works/haligward-pantheon`.
+
+Haligward Pantheon is the unified agent runtime harness and vendor module for
+Haligward and Haligward Sanctuary. Every agentic system is a 3-facet runtime
+plugin — **`ManagedHome`** (the harness home and its configuration surfaces),
+**`Launch`** (argv, environment and permission mapping for one turn) and
+**`SessionDriver`** (driving a live session, `pkg/sessiondriver`) — behind one
+plugin registry, next to the model-vendor plugins.
+
+It ships as a Go module plus one CLI — **`agents-management`** — and a skill
+for spawning and managing heterogeneous agentic systems and the model vendors
+behind them.
 
 Start at [SKILL.md](SKILL.md) if you are an agent wiring this in;
 [docs/architecture.md](docs/architecture.md) for the plugin contract,
@@ -1788,7 +1798,7 @@ Go test authoring follows the `go-testing-tools` skill.
 ### Build
 
 One Go module at the repository root, module path
-`github.com/relux-works/archon-pantheon`. The CLI's `main` package
+`github.com/relux-works/haligward-pantheon`. The CLI's `main` package
 lives in `tools/agents-management`; shared packages will land under `pkg/`
 as the extraction moves plugin contracts across.
 

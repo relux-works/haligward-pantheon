@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/relux-works/archon-pantheon/internal/launchenv"
+	"github.com/relux-works/haligward-pantheon/internal/launchenv"
 )
 
 // Reader includes operations which can consult the filesystem. OpenFile also

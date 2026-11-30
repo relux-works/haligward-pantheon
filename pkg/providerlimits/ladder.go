@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // Backoff ladders, keyed by BROKER.

@@ -1,8 +1,8 @@
 package openai
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin/benchdata"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin/benchdata"
 )
 
 // Model facts are declared once in benchdata; this adapter adds runtime types.

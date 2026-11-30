@@ -2,8 +2,8 @@
 package windsurf
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/harnessapi"
-	"github.com/relux-works/archon-pantheon/pkg/harnessvalue"
+	"github.com/relux-works/haligward-pantheon/pkg/harnessapi"
+	"github.com/relux-works/haligward-pantheon/pkg/harnessvalue"
 )
 
 // WindsurfHarnessID is this module's stable canonical identifier.

@@ -6,8 +6,8 @@
 package runtimecatalog
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 const SchemaVersion = 1

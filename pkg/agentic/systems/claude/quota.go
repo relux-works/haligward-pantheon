@@ -2,8 +2,8 @@ package claude
 
 import (
 	"encoding/json"
-	"github.com/relux-works/archon-pantheon/internal/timezones"
-	"github.com/relux-works/archon-pantheon/pkg/providerquota"
+	"github.com/relux-works/haligward-pantheon/internal/timezones"
+	"github.com/relux-works/haligward-pantheon/pkg/providerquota"
 	"regexp"
 	"strconv"
 	"strings"

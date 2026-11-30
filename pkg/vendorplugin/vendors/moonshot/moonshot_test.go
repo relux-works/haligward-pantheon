@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	kimiSystem "github.com/relux-works/archon-pantheon/pkg/agentic/systems/kimi"
-	"github.com/relux-works/archon-pantheon/pkg/runtimecatalog"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin/vendors/moonshot"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	kimiSystem "github.com/relux-works/haligward-pantheon/pkg/agentic/systems/kimi"
+	"github.com/relux-works/haligward-pantheon/pkg/runtimecatalog"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/moonshot"
 )
 
 func TestMoonshotKimiYoloAndCatalogLaunch(t *testing.T) {

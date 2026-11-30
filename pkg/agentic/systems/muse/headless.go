@@ -3,8 +3,8 @@ package muse
 import (
 	"errors"
 
-	"github.com/relux-works/archon-pantheon/internal/nativeargs"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/nativeargs"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // ErrMuseHeadlessApproval refuses a headless plan without the fixed bypass

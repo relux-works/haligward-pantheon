@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/relux-works/archon-pantheon/internal/toolprobe"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/toolprobe"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 var _ agentic.ToolReleaseProber = (*System)(nil)

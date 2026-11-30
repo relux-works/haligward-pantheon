@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/relux-works/archon-pantheon/internal/refusalscan"
+	"github.com/relux-works/haligward-pantheon/internal/refusalscan"
 	"path/filepath"
 	"regexp"
 	"strings"

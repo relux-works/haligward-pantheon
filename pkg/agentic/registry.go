@@ -6,7 +6,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/relux-works/archon-pantheon/pkg/plugin"
+	"github.com/relux-works/haligward-pantheon/pkg/plugin"
 )
 
 // This file is the ONLY place an agentic system binding may live.

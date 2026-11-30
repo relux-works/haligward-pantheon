@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/inferenceengine"
-	"github.com/relux-works/archon-pantheon/pkg/plugin"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/inferenceengine"
+	"github.com/relux-works/haligward-pantheon/pkg/plugin"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // fakePiSystem is the minimal agentic.System double this package's own tests

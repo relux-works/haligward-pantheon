@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/relux-works/archon-pantheon/internal/ident"
-	"github.com/relux-works/archon-pantheon/pkg/plugin"
+	"github.com/relux-works/haligward-pantheon/internal/ident"
+	"github.com/relux-works/haligward-pantheon/pkg/plugin"
 )
 
 const (

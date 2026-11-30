@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // LaunchModeInteractive (curator-spec Decision 0013 §5) for local Pi. The

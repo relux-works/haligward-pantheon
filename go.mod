@@ -1,4 +1,4 @@
-module github.com/relux-works/archon-pantheon
+module github.com/relux-works/haligward-pantheon
 
 go 1.25.5
 

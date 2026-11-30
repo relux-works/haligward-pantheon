@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 // Model catalog, schema model-catalog/1.

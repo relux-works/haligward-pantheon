@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/inferenceengine"
-	"github.com/relux-works/archon-pantheon/pkg/plugin"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/inferenceengine"
+	"github.com/relux-works/haligward-pantheon/pkg/plugin"
 )
 
 type llamaEngine struct{}

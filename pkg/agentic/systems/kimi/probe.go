@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/relux-works/archon-pantheon/internal/toolprobe"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/toolprobe"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // ProbeToolRelease runs the resolved CLI's version flag and returns an exact

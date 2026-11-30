@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/internal/paritycase"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/internal/paritycase"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // museSealWitnessStub is the fixed tampered-binary witness: it answers

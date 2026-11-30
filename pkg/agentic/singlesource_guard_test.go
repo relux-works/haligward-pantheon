@@ -12,7 +12,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/relux-works/archon-pantheon/internal/gosources"
+	"github.com/relux-works/haligward-pantheon/internal/gosources"
 )
 
 // This file is the mechanical enforcement of invariant 5 in

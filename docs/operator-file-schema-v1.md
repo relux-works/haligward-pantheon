@@ -1,7 +1,7 @@
 # Operator runtime and binding files: schema v1
 
 **Schema version:** 1
-**Owner:** `skill-agents-management` runtime-catalog slice
+**Owner:** `haligward-pantheon` runtime-catalog slice
 **Audience:** Curator runtime discovery and role-profile consumers
 
 This document freezes the operator-file contract needed by the runtime catalog

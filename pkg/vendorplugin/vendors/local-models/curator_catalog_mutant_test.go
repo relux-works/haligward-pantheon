@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/internal/gosources"
+	"github.com/relux-works/haligward-pantheon/internal/gosources"
 )
 
 // Reverting only catalog resolution to Abs-only must break both retarget

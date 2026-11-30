@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/internal/gosources"
+	"github.com/relux-works/haligward-pantheon/internal/gosources"
 )
 
 // modelCheckGuardPackages is the guard's file set: ALL non-test .go files of

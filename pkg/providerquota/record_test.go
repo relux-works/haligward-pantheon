@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/pkg/providerlimits"
+	"github.com/relux-works/haligward-pantheon/pkg/providerlimits"
 )
 
 func testContext(t *testing.T) ParseContext {

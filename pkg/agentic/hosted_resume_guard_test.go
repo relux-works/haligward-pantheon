@@ -4,7 +4,7 @@ import (
 	"go/ast"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/refusalscan"
+	"github.com/relux-works/haligward-pantheon/internal/refusalscan"
 )
 
 func hostedResumeCoverageRows() []curatorRefusalCoverageRow {

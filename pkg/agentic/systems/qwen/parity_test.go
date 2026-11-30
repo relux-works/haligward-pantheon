@@ -3,9 +3,9 @@ package qwen
 import (
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/paritycase"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/parity"
+	"github.com/relux-works/haligward-pantheon/internal/paritycase"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/parity"
 )
 
 // This file is the acceptance. Every qwen golden the source's own harness

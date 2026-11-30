@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	_ "github.com/relux-works/archon-pantheon/pkg/agentic/systems/codex"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
-	_ "github.com/relux-works/archon-pantheon/pkg/vendorplugin/vendors/openai"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	_ "github.com/relux-works/haligward-pantheon/pkg/agentic/systems/codex"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/openai"
 )
 
 func TestBuildLaunchCarriesCodexLocalProviderBindingToTheCLI(t *testing.T) {

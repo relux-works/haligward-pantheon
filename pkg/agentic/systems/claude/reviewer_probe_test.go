@@ -2,7 +2,7 @@ package claude
 
 import (
 	"errors"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"os"
 	"path/filepath"
 	"reflect"

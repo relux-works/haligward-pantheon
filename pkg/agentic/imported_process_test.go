@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/systems/claude"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/systems/codex"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/systems/muse"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/claude"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/codex"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/muse"
 )
 
 // importedStubID names a sealed test-only system: a plugin declaring a

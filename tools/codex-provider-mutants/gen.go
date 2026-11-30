@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/internal/refusalscan"
+	"github.com/relux-works/haligward-pantheon/internal/refusalscan"
 )
 
 type mutation struct {

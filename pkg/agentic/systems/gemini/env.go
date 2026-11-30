@@ -1,7 +1,7 @@
 package gemini
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // THE GEMINI CHILD-ENVIRONMENT CONTRACT IS AN EMPTY FILTER, AND THAT IS THE

@@ -22,8 +22,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
-	"github.com/relux-works/archon-pantheon/internal/refusalscan"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/internal/refusalscan"
 )
 
 type replacement struct {

@@ -1,7 +1,7 @@
 package pinative
 
 import (
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 // HomeEnvVar is the environment variable Pi reads its agent directory from

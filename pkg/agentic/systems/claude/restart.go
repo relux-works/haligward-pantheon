@@ -4,7 +4,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 const RestartSchema = "urn:relux:agents-management:claude-restart"

@@ -3,7 +3,7 @@ package agy
 import (
 	"fmt"
 
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 var _ agentic.PermissionMappingCapability = (*System)(nil)

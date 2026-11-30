@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/paritycase"
-	"github.com/relux-works/archon-pantheon/internal/runtimeenv"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
-	"github.com/relux-works/archon-pantheon/pkg/agentic/parity"
+	"github.com/relux-works/haligward-pantheon/internal/paritycase"
+	"github.com/relux-works/haligward-pantheon/internal/runtimeenv"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic/parity"
 )
 
 func leakedParentEnvNames(child []string, names []string) []string {

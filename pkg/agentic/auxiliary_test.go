@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/archon-pantheon/internal/execfixture"
+	"github.com/relux-works/haligward-pantheon/internal/execfixture"
 )
 
 type auxFixtureSystem struct{ *pangolinSystem }

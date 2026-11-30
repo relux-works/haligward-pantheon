@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/pkg/inferenceengine"
-	"github.com/relux-works/archon-pantheon/pkg/vendorplugin"
+	"github.com/relux-works/haligward-pantheon/pkg/inferenceengine"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 func catalogTestScope(t *testing.T) CatalogScope {

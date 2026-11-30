@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/archon-pantheon/internal/refusalscan"
-	"github.com/relux-works/archon-pantheon/pkg/agentic"
+	"github.com/relux-works/haligward-pantheon/internal/refusalscan"
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 )
 
 func TestPinnedHostedSchemasFrozenClosedAndLocal(t *testing.T) {

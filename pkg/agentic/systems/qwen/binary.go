@@ -1,7 +1,7 @@
 package qwen
 
 import (
-	"github.com/relux-works/archon-pantheon/internal/launchenv"
+	"github.com/relux-works/haligward-pantheon/internal/launchenv"
 )
 
 // Qwen has ONE binary-resolution path: whatever `qwen` resolves to on PATH.
