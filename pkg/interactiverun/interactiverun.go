@@ -21,6 +21,7 @@ import (
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/muse"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/pi"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/pinative"
+	"github.com/relux-works/haligward-pantheon/pkg/capabilitydrift"
 )
 
 // Request describes a harness-neutral interactive launch to plan via Pantheon.
@@ -152,7 +153,7 @@ func Build(ctx context.Context, req Request) (Result, error) {
 
 	plan, err := agentic.BuildPlan(reg, launchReq, agentic.LaunchModeInteractive)
 	if err != nil {
-		return Result{}, err
+		return Result{}, capabilitydrift.EnrichReleaseError(string(systemID), toolRelease, err)
 	}
 
 	childEnv := plan.Env
