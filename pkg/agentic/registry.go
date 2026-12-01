@@ -316,6 +316,8 @@ func CuratorFragmentUsesFlagHome(environment string) bool {
 var curatorHarnessCanonicalIDs = map[string]string{
 	"claude": "claude_code",
 	"codex":  "codex_cli",
+	"agy":    "antigravity",
+	"kimi":   "kimi_code",
 }
 
 // CanonicalCuratorHarnessID normalizes the existing Curator CLI aliases without

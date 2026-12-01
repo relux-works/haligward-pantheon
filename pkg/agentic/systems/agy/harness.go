@@ -36,6 +36,7 @@ func ManagedHomeSpec() harnessapi.ManagedHomeSpec {
 		ID:                    string(AntigravityHarnessID),
 		Alias:                 "agy",
 		HomeTransport:         "flag",
+		HomeFlag:              agyGeminiDirFlag,
 		ManagedOnly:           true,
 		NativeDefaultDir:      ".gemini",
 		NativeHomeIgnoresEnv:  true,

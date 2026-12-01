@@ -105,8 +105,36 @@ func TestAPIVersionRefusal(t *testing.T) {
 			t.Fatalf("ResolveSystemID(%q) = %q, %v; want %q", alias, got, err, want)
 		}
 	}
-	if specs := ManagedHomeSpecs(); len(specs) != 2 || specs[0].ID != "antigravity" || specs[1].ID != "kimi_code" {
+	if specs := ManagedHomeSpecs(); len(specs) != 2 || specs[0].ID != "antigravity" || specs[0].HomeFlag != "--gemini_dir" || specs[1].ID != "kimi_code" || specs[1].HomeFlag != "" {
 		t.Fatalf("ManagedHomeSpecs() = %+v", specs)
+	}
+	for raw, want := range map[harnessapi.ID]harnessapi.ID{
+		"claude":      "claude_code",
+		"claude_code": "claude_code",
+		"codex":       "codex_cli",
+		"codex_cli":   "codex_cli",
+		"agy":         "antigravity",
+		"antigravity": "antigravity",
+		"kimi":        "kimi_code",
+		"kimi_code":   "kimi_code",
+		"unknown":     "unknown",
+	} {
+		if got := CanonicalID(raw); got != want {
+			t.Fatalf("CanonicalID(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	for id, want := range map[harnessapi.ID]string{
+		"antigravity": "--gemini_dir",
+		"agy":         "--gemini_dir",
+		"kimi_code":   "",
+		"kimi":        "",
+		"codex_cli":   "",
+		"claude_code": "",
+		"unknown":     "",
+	} {
+		if got := ManagedHomeFlag(id); got != want {
+			t.Fatalf("ManagedHomeFlag(%q) = %q, want %q", id, got, want)
+		}
 	}
 }
 

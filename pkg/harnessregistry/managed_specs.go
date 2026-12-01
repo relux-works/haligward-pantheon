@@ -14,3 +14,15 @@ func ManagedHomeSpecs() []harnessapi.ManagedHomeSpec {
 		kimi.ManagedHomeSpec(),
 	}
 }
+
+// ManagedHomeFlag returns the CLI flag used to relocate the managed home for a
+// flag-transported harness, derived from its registered ManagedHomeSpec.
+func ManagedHomeFlag(id harnessapi.ID) string {
+	canonical := string(CanonicalID(id))
+	for _, spec := range ManagedHomeSpecs() {
+		if spec.ID == canonical || (spec.Alias != "" && spec.Alias == string(id)) {
+			return spec.HomeFlag
+		}
+	}
+	return ""
+}
