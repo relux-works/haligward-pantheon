@@ -170,7 +170,17 @@ func interactiveArgs(req agentic.LaunchRequest, context contextValues) ([]string
 	if req.Budget != nil {
 		return nil, fmt.Errorf("claude: an interactive launch carries no budget ceiling")
 	}
-	args := []string{"--model", strings.TrimSpace(req.Model.ID)}
+	resumeID := strings.TrimSpace(req.InteractiveSession.ResumeID)
+	if req.InteractiveSession.Continue && resumeID != "" {
+		return nil, &agentic.ResumeInvalidError{Reason: "cannot combine continue and resume"}
+	}
+	if !req.InteractiveSession.IsZero() && hasClaudeContinuationArg(req.NativeArgs) {
+		return nil, &agentic.ResumeInvalidError{Reason: "conflicting continuation selector in native arguments"}
+	}
+	var args []string
+	if modelID := strings.TrimSpace(req.Model.ID); modelID != "" || !req.DefaultModel {
+		args = append(args, "--model", modelID)
+	}
 	args = appendEffort(args, req)
 	args = append(args, context.curatorMCPArgs...)
 	if context.hasMCP {
@@ -194,12 +204,18 @@ func interactiveArgs(req agentic.LaunchRequest, context contextValues) ([]string
 	// occurrences stay byte-for-byte below. A duplicate deny in native is
 	// harmless and accepted; a conditional emission is an omission class.
 	args = append(args, disallowedToolsDenial)
+	var continuation []string
+	if req.InteractiveSession.Continue {
+		continuation = []string{"--continue"}
+	} else if resumeID != "" {
+		continuation = []string{"--resume", resumeID}
+	}
 	rest := append([]string(nil), req.NativeArgs...)
 	if context.permission != agentic.PermissionModeYolo {
 		// Native forwards the caller's remaining arguments with no further
 		// inspection: the raw contract is unchanged past the denial above
 		// and no claim is made over them (curator-spec Decision 0018 item 4).
-		return append(args, rest...), nil
+		return append(append(args, continuation...), rest...), nil
 	}
 	// Yolo appends the bypass flag AFTER model and effort, mirroring the exec
 	// grammar's relative order (model, effort, bypass) and landing before the
@@ -234,7 +250,21 @@ func interactiveArgs(req agentic.LaunchRequest, context contextValues) ([]string
 	if err := scanYoloSettings(req, mapping.Grammar); err != nil {
 		return nil, fmt.Errorf("claude: %w", err)
 	}
-	return append(append(args, mapping.Flag), rest...), nil
+	return append(append(append(args, mapping.Flag), continuation...), rest...), nil
+}
+
+func hasClaudeContinuationArg(nativeArgs []string) bool {
+	for _, token := range nativeArgs {
+		if token == "--" {
+			break
+		}
+		name, _, _ := strings.Cut(token, "=")
+		switch name {
+		case "--continue", "-c", "--resume", "-r":
+			return true
+		}
+	}
+	return false
 }
 
 // appendEffort appends the effort transport when an effort was requested. Both

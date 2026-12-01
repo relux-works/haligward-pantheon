@@ -376,11 +376,35 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 				args = append(args, "-c", "sandbox_workspace_write.writable_roots="+roots)
 			}
 		}
+		resumeID := strings.TrimSpace(req.InteractiveSession.ResumeID)
+		if req.InteractiveSession.Continue && resumeID != "" {
+			return nil, &agentic.ResumeInvalidError{Reason: "cannot combine continue and resume"}
+		}
 		// Queue sends a message to an existing thread, whose model, effort
 		// and execution policy are already selected. Codex 0.167.0 rejects
 		// launch-only model and bypass flags on this command. Keep validated
 		// context configuration and the native suffix; never strip caller args.
 		command, _ := codexRootCommand(req.NativeArgs, req.ToolRelease)
+		if !req.InteractiveSession.IsZero() {
+			switch command {
+			case "resume", "fork", "exec", "e", "queue":
+				return nil, &agentic.ResumeInvalidError{Reason: fmt.Sprintf("conflicting %q subcommand in native arguments", command)}
+			}
+			for _, tok := range req.NativeArgs {
+				if tok == "--" {
+					break
+				}
+				if tok == "--last" {
+					return nil, &agentic.ResumeInvalidError{Reason: "conflicting --last selector in native arguments"}
+				}
+			}
+		}
+		var continuation []string
+		if req.InteractiveSession.Continue {
+			continuation = []string{"resume", "--last"}
+		} else if resumeID != "" {
+			continuation = []string{"resume", resumeID}
+		}
 		queue := command == "queue"
 		if !queue {
 			args = appendModelSelection(args, req, mode)
@@ -393,7 +417,7 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 			// Native forwards the caller's arguments with no inspection
 			// at all: the raw contract is unchanged and no claim is made
 			// over them (curator-spec Decision 0018 item 4).
-			return append(args, nativeArgsSuffix(req)...), nil
+			return append(append(args, continuation...), nativeArgsSuffix(req)...), nil
 		}
 		// Yolo appends the bypass flag AFTER model and effort, mirroring the
 		// exec grammar's relative order (model, effort, bypass) and landing
@@ -424,7 +448,7 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 			if queue {
 				return append(args, nativeArgsSuffix(req)...), nil
 			}
-			return append(append(args, mapping.Flag), nativeArgsSuffix(req)...), nil
+			return append(append(append(args, mapping.Flag), continuation...), nativeArgsSuffix(req)...), nil
 		}
 	default:
 		return nil, fmt.Errorf("codex: unsupported launch mode %s", mode)

@@ -159,11 +159,25 @@ func interactiveArgs(req agentic.LaunchRequest) ([]string, error) {
 	} else {
 		effective = value
 	}
+	resumeID := strings.TrimSpace(req.InteractiveSession.ResumeID)
+	if req.InteractiveSession.Continue && resumeID != "" {
+		return nil, &agentic.ResumeInvalidError{Reason: "cannot combine continue and resume"}
+	}
+	if !req.InteractiveSession.IsZero() {
+		for _, tok := range req.NativeArgs {
+			if tok == "--" {
+				break
+			}
+			if tok == "resume" {
+				return nil, &agentic.ResumeInvalidError{Reason: "conflicting resume subcommand in native arguments"}
+			}
+		}
+	}
 	var args []string
-	if strings.TrimSpace(req.Model.ID) == "echo" {
+	if modelID := strings.TrimSpace(req.Model.ID); modelID == "echo" {
 		args = append(args, "--provider", "echo")
-	} else {
-		args = append(args, "--model", strings.TrimSpace(req.Model.ID))
+	} else if modelID != "" || !req.DefaultModel {
+		args = append(args, "--model", modelID)
 	}
 	if effort := strings.TrimSpace(req.Effort); effort != "" && strings.TrimSpace(req.Model.ID) != "echo" {
 		args = append(args, "--reasoning-effort", effort)
@@ -188,6 +202,11 @@ func interactiveArgs(req agentic.LaunchRequest) ([]string, error) {
 		// Argv probes nothing, so mapping and sealing cannot observe
 		// two different help answers.
 		args = append(args, museYoloFlag)
+	}
+	if req.InteractiveSession.Continue {
+		args = append(args, "resume", "--last")
+	} else if resumeID != "" {
+		args = append(args, "resume", resumeID)
 	}
 	return append(args, append([]string(nil), req.NativeArgs...)...), nil
 }

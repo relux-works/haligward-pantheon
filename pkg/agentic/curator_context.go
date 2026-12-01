@@ -713,7 +713,11 @@ func ValidateCuratorContext(context *CuratorContext, requestHome string) error {
 		if context.Home == nil || context.Home.Transport != CuratorHomeTransportFlag || !validCuratorAbsolutePath(context.Home.Path) || path.Clean(context.Home.Path) != context.Home.Path || path.Base(context.Home.Path) == ".gemini" || requestHome != context.Home.Path {
 			return curatorMalformed("flag-transported home must be clean, absolute, basename != .gemini, transport flag, and match LaunchRequest.Home")
 		}
-		if len(context.Env) != 1 || context.Env[CuratorAntigravityForceFileTokenVariable] != CuratorAntigravityForceFileTokenTrue {
+		if context.CredentialStore != nil && context.CredentialStore.Selection == CuratorCredentialStoreKeychain {
+			if len(context.Env) != 0 {
+				return curatorMalformed("v7 antigravity keychain fragments forbid env entries")
+			}
+		} else if len(context.Env) != 1 || context.Env[CuratorAntigravityForceFileTokenVariable] != CuratorAntigravityForceFileTokenTrue {
 			return curatorMalformed("v7 antigravity fragments require env exactly AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true")
 		}
 		if context.SystemPrompt != nil {
@@ -817,8 +821,8 @@ func validateCuratorCredentialStore(context *CuratorContext) error {
 		if context.Revision != CuratorLaunchFragmentV7 {
 			return nil
 		}
-		if store == nil || store.Selection != CuratorCredentialStoreFile || store.ConfigOverrides != nil {
-			return curatorMalformed("v7 flag-home fragments require credential_store exactly {\"selection\":\"file\"}")
+		if store == nil || (store.Selection != CuratorCredentialStoreFile && store.Selection != CuratorCredentialStoreKeychain) || store.ConfigOverrides != nil {
+			return curatorMalformed("v7 flag-home fragments require credential_store exactly {\"selection\":\"file\"} or {\"selection\":\"keychain\"}")
 		}
 		return nil
 	}

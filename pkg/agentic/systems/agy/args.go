@@ -159,7 +159,11 @@ func interactiveArgs(req agentic.LaunchRequest) ([]string, error) {
 		}
 	}
 	effort := strings.TrimSpace(req.Effort)
-	if err := scanAgyNativePolicy(req.NativeArgs, home != "", yolo, effort != ""); err != nil {
+	resumeID := strings.TrimSpace(req.InteractiveSession.ResumeID)
+	if req.InteractiveSession.Continue && resumeID != "" {
+		return nil, &agentic.ResumeInvalidError{Reason: "cannot combine continue and resume"}
+	}
+	if err := scanAgyNativePolicy(req.NativeArgs, home != "", yolo, effort != "", !req.InteractiveSession.IsZero()); err != nil {
 		return nil, fmt.Errorf("agy: %w", err)
 	}
 	var args []string
@@ -175,6 +179,11 @@ func interactiveArgs(req agentic.LaunchRequest) ([]string, error) {
 	if yolo {
 		args = append(args, agyYoloFlag)
 	}
+	if req.InteractiveSession.Continue {
+		args = append(args, "--continue")
+	} else if resumeID != "" {
+		args = append(args, "--resume", resumeID)
+	}
 	return append(args, append([]string(nil), req.NativeArgs...)...), nil
 }
 
@@ -186,8 +195,9 @@ func managedHomePath(req agentic.LaunchRequest) string {
 }
 
 // scanAgyNativePolicy rejects native arguments that would redirect a managed
-// home, conflict with the selected permission posture, or duplicate --effort.
-func scanAgyNativePolicy(nativeArgs []string, hasManagedHome bool, yolo bool, hasEffort bool) error {
+// home, conflict with the selected permission posture, or duplicate --effort
+// or interactive session continuation flags.
+func scanAgyNativePolicy(nativeArgs []string, hasManagedHome bool, yolo bool, hasEffort bool, hasContinuation bool) error {
 	for _, token := range nativeArgs {
 		if token == "--" {
 			break
@@ -214,6 +224,12 @@ func scanAgyNativePolicy(nativeArgs []string, hasManagedHome bool, yolo bool, ha
 			switch name {
 			case "--effort", "-effort":
 				return fmt.Errorf("%w: native arguments already carry %s", agentic.ErrNativePolicyConflict, name)
+			}
+		}
+		if hasContinuation {
+			switch name {
+			case "--continue", "-c", "--resume", "-resume", "--conversation", "-conversation":
+				return &agentic.ResumeInvalidError{Reason: "conflicting continuation selector in native arguments"}
 			}
 		}
 	}

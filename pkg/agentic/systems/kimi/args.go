@@ -29,7 +29,7 @@ var ErrPromptInvalid = errors.New("kimi: prompt is empty or cannot be represente
 // Args is the single Kimi CLI argument construction site.
 func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) {
 	model := req.Model.ID
-	if strings.TrimSpace(model) == "" {
+	if strings.TrimSpace(model) == "" && !(mode == agentic.LaunchModeInteractive && req.DefaultModel) {
 		return nil, agentic.ErrModelMissing
 	}
 
@@ -50,16 +50,30 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 		if len(req.Prompt) != 0 || strings.TrimSpace(req.PromptPath) != "" || req.Goal != nil || req.Budget != nil || strings.TrimSpace(req.ServiceTier) != "" || strings.TrimSpace(req.Effort) != "" {
 			return nil, fmt.Errorf("kimi: %w: interactive mode carries no prompt, goal, budget, service tier, or effort", agentic.ErrParameterNotInteractive)
 		}
+		resumeID := strings.TrimSpace(req.InteractiveSession.ResumeID)
+		if req.InteractiveSession.Continue && resumeID != "" {
+			return nil, &agentic.ResumeInvalidError{Reason: "cannot combine continue and resume"}
+		}
 		var permission agentic.PermissionMode
 		if permissionValue, err := req.PermissionMode.Resolve(); err != nil {
 			return nil, fmt.Errorf("kimi: %w", err)
 		} else {
 			permission = permissionValue
 		}
-		if err := validateInteractiveArgs(req.NativeArgs, permission); err != nil {
+		var checkArgs []string
+		if req.InteractiveSession.Continue {
+			checkArgs = append(checkArgs, "--continue")
+		} else if resumeID != "" {
+			checkArgs = append(checkArgs, "--resume", resumeID)
+		}
+		checkArgs = append(checkArgs, req.NativeArgs...)
+		if err := validateInteractiveArgs(checkArgs, permission); err != nil {
 			return nil, err
 		}
-		args := []string{modelFlag, model}
+		var args []string
+		if strings.TrimSpace(model) != "" {
+			args = append(args, modelFlag, model)
+		}
 		if permission == agentic.PermissionModeYolo {
 			var mapping agentic.PermissionMapping
 			if mappingValue, err := permissionMapping(req.ToolRelease, permission); err != nil {
@@ -69,7 +83,7 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 			}
 			args = append(args, mapping.Flag)
 		}
-		return append(args, req.NativeArgs...), nil
+		return append(args, checkArgs...), nil
 	default:
 		return nil, fmt.Errorf("kimi: unsupported launch mode %s", mode)
 	}

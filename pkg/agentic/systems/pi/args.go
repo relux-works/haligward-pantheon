@@ -36,12 +36,8 @@ func Args(req agentic.LaunchRequest) ([]string, error) {
 // project-local files and is not equivalent. Refusing with
 // ErrPermissionModeUnsupported is Decision 0018's Pi row.
 func interactiveArgs(req agentic.LaunchRequest, effective agentic.PermissionMode) ([]string, error) {
-	var model string
-
-	if modelValue, err := nativeModelIdentity(req); err != nil {
-		return nil, err
-	} else {
-		model = modelValue
+	if !req.InteractiveSession.IsZero() {
+		return nil, &agentic.ResumeInvalidError{Reason: "pi does not declare an interactive continue/resume contract"}
 	}
 	if effective == agentic.PermissionModeYolo {
 		// Drift fails closed before support is even asked: an unpinned
@@ -53,6 +49,16 @@ func interactiveArgs(req agentic.LaunchRequest, effective agentic.PermissionMode
 		}
 		return nil, fmt.Errorf("pi: refusing yolo: %w: pi 0.84.2 documents no interactive permission-bypass flag; --approve trusts project-local files for this run and is not equivalent",
 			agentic.ErrPermissionModeUnsupported)
+	}
+	if req.DefaultModel && strings.TrimSpace(req.Model.ID) == "" && strings.TrimSpace(req.SystemModelIdentity) == "" {
+		return nativeArgsSuffix(req), nil
+	}
+	var model string
+
+	if modelValue, err := nativeModelIdentity(req); err != nil {
+		return nil, err
+	} else {
+		model = modelValue
 	}
 	return append([]string{"--model", model}, nativeArgsSuffix(req)...), nil
 }

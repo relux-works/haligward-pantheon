@@ -11,6 +11,7 @@ package pi
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/localruntime"
@@ -102,8 +103,10 @@ func (s *System) PrepareLaunchRequest(req agentic.LaunchRequest, mode agentic.La
 	if !s.Capabilities().SupportsMode(mode) {
 		return agentic.LaunchRequestPreparation{}, fmt.Errorf("pi: launch mode %s is not declared by this system", mode)
 	}
-	if _, err := nativeModelIdentity(req); err != nil {
-		return agentic.LaunchRequestPreparation{}, err
+	if !(mode == agentic.LaunchModeInteractive && req.DefaultModel && strings.TrimSpace(req.Model.ID) == "") {
+		if _, err := nativeModelIdentity(req); err != nil {
+			return agentic.LaunchRequestPreparation{}, err
+		}
 	}
 	var prepared agentic.LaunchRequest
 

@@ -75,12 +75,22 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 	default:
 		return nil, fmt.Errorf("pinative: unsupported launch mode %s", mode)
 	}
+	if mode == agentic.LaunchModeInteractive && !req.InteractiveSession.IsZero() {
+		return nil, &agentic.ResumeInvalidError{Reason: "pi-native does not declare an interactive continue/resume contract"}
+	}
 	if mode == agentic.LaunchModeInteractive && effective == agentic.PermissionModeYolo {
 		// The same public mapping capability establishes the release row
 		// and reports Pi's verified lack of a bypass flag.
 		if _, err := permissionMapping(req.ToolRelease, effective); err != nil {
 			return nil, err
 		}
+	}
+	if mode == agentic.LaunchModeInteractive && req.DefaultModel && strings.TrimSpace(req.Model.ID) == "" {
+		var args []string
+		if effort := strings.TrimSpace(req.Effort); effort != "" {
+			args = append(args, "--thinking", effort)
+		}
+		return append(args, nativeArgsSuffix(req)...), nil
 	}
 	vendor := strings.TrimSpace(req.Vendor)
 	if vendor == "" {

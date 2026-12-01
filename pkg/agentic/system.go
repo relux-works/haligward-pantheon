@@ -816,6 +816,30 @@ type LaunchRequest struct {
 	// checks or symlink resolution occur. The consumer selects minimal roots
 	// and engages workspace-write in its permission policy.
 	AdditionalWritableRoots []string
+
+	// DefaultModel explicitly opts into omitting provider model flags in
+	// LaunchModeInteractive so the harness selects its own default model.
+	// Combining DefaultModel with a non-empty Model.ID, or setting it outside
+	// LaunchModeInteractive, refuses with ErrParameterNotInteractive.
+	DefaultModel bool
+
+	// InteractiveSession expresses harness-neutral session continuation
+	// (--continue or --resume <id>) for LaunchModeInteractive launches.
+	// Setting it outside LaunchModeInteractive refuses with
+	// ErrParameterNotInteractive; combining Continue and ResumeID refuses with
+	// ErrSessionResumeInvalid.
+	InteractiveSession InteractiveSession
+}
+
+// InteractiveSession expresses harness-neutral interactive session continuation.
+type InteractiveSession struct {
+	Continue bool
+	ResumeID string
+}
+
+// IsZero reports whether neither continue nor resume was requested.
+func (s InteractiveSession) IsZero() bool {
+	return !s.Continue && strings.TrimSpace(s.ResumeID) == ""
 }
 
 // ErrTempDirInvalid refuses a present per-launch temp dir that is not a

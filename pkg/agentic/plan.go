@@ -500,6 +500,15 @@ func buildPlan(r *Registry, req LaunchRequest, mode LaunchMode, owned *[]string)
 		return Plan{}, fmt.Errorf("%w: %s carries %d native argument(s) in %s mode; only the interactive grammar forwards them",
 			ErrNativeArgsNotInteractive, id, len(req.NativeArgs), mode)
 	}
+	if req.DefaultModel && (mode != LaunchModeInteractive || strings.TrimSpace(req.Model.ID) != "") {
+		return Plan{}, fmt.Errorf("%w: %s DefaultModel requires LaunchModeInteractive with an empty model ID", ErrParameterNotInteractive, id)
+	}
+	if !req.InteractiveSession.IsZero() && mode != LaunchModeInteractive {
+		return Plan{}, fmt.Errorf("%w: %s interactive session continuation is valid only in interactive mode", ErrParameterNotInteractive, id)
+	}
+	if req.InteractiveSession.Continue && strings.TrimSpace(req.InteractiveSession.ResumeID) != "" {
+		return Plan{}, &ResumeInvalidError{Reason: "cannot combine continue and resume"}
+	}
 	// The per-launch temp dir is a pure module-level shape gate: every
 	// system refuses a present value that is not a clean absolute path
 	// here, before the first plugin surface of any kind — the Curator
@@ -556,7 +565,7 @@ func buildPlan(r *Registry, req LaunchRequest, mode LaunchMode, owned *[]string)
 	} else {
 		req = prepared
 	}
-	if strings.TrimSpace(req.Model.ID) == "" && !(req.Model.ID == "" && mode == LaunchModeInteractive && managedPlanner != nil) {
+	if strings.TrimSpace(req.Model.ID) == "" && !(req.Model.ID == "" && mode == LaunchModeInteractive && (managedPlanner != nil || req.DefaultModel)) {
 		return Plan{}, fmt.Errorf("%w: %s in %s mode", ErrModelMissing, id, mode)
 	}
 

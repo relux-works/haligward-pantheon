@@ -131,6 +131,44 @@ func TestBuildPlanAntigravityCuratorV7Succeeds(t *testing.T) {
 	if !slices.Equal(iplan.Argv, wantPrefix) {
 		t.Fatalf("interactive argv = %v, want %v", iplan.Argv, wantPrefix)
 	}
+
+	// Interactive mode with macOS keychain credential store (empty fragment env, DefaultModel)
+	keychainCtx := validAntigravityV7Context(home)
+	keychainCtx.Env = map[string]string{}
+	keychainCtx.CredentialStore = &agentic.CuratorCredentialStore{
+		Selection: agentic.CuratorCredentialStoreKeychain,
+	}
+	kreq := agentic.LaunchRequest{
+		System:         "antigravity",
+		DefaultModel:   true,
+		WorkDir:        "/work/repo",
+		Home:           home,
+		PermissionMode: agentic.PermissionModeYolo,
+		ToolRelease:    "1.5.21",
+		Context:        keychainCtx,
+		Env: []string{
+			"HOME=/Users/operator",
+			"PATH=/usr/bin",
+			"AGY_CLI_FORCE_FILE_TOKEN_STORAGE=false",
+			"GEMINI_API_KEY=leaked-ambient-key",
+		},
+	}
+	kplan, err := agentic.BuildPlan(reg, kreq, agentic.LaunchModeInteractive)
+	if err != nil {
+		t.Fatalf("BuildPlan(keychain interactive) err = %v", err)
+	}
+	wantKeychainArgv := []string{"--gemini_dir", home, "--dangerously-skip-permissions"}
+	if !slices.Equal(kplan.Argv, wantKeychainArgv) {
+		t.Fatalf("keychain interactive argv = %v, want %v", kplan.Argv, wantKeychainArgv)
+	}
+	for _, entry := range kplan.Env {
+		if strings.HasPrefix(entry, "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=") || strings.HasPrefix(entry, "GEMINI_API_KEY=") {
+			t.Fatalf("keychain env leaked forbidden var %q", entry)
+		}
+	}
+	if !slices.Contains(kplan.Env, "AGY_CLI_DISABLE_AUTO_UPDATE=true") {
+		t.Fatalf("keychain env missing AGY_CLI_DISABLE_AUTO_UPDATE=true: %v", kplan.Env)
+	}
 }
 
 func TestBuildPlanCuratorContextRefusesInvalidFragmentV7(t *testing.T) {
@@ -260,9 +298,17 @@ func TestBuildPlanCuratorContextRefusesInvalidFragmentV7(t *testing.T) {
 			wantErr: agentic.ErrCuratorContextMalformed,
 		},
 		{
-			name: "antigravity-keychain-credential-store",
+			name: "antigravity-keychain-credential-store-forbids-env",
 			mutate: func(req *agentic.LaunchRequest) {
 				req.Context.CredentialStore = &agentic.CuratorCredentialStore{Selection: agentic.CuratorCredentialStoreKeychain}
+			},
+			mode:    agentic.LaunchModeExec,
+			wantErr: agentic.ErrCuratorContextMalformed,
+		},
+		{
+			name: "antigravity-native-credential-store",
+			mutate: func(req *agentic.LaunchRequest) {
+				req.Context.CredentialStore = &agentic.CuratorCredentialStore{Selection: agentic.CuratorCredentialStoreNative}
 			},
 			mode:    agentic.LaunchModeExec,
 			wantErr: agentic.ErrCuratorContextMalformed,
