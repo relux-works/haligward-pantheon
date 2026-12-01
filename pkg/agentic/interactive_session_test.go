@@ -161,7 +161,7 @@ func TestBuildPlanInteractiveDefaultModelAndSession(t *testing.T) {
 				InteractiveSession: agentic.InteractiveSession{ResumeID: "k-42"},
 				Env:                env,
 			},
-			wantArgv: []string{"--resume", "k-42"},
+			wantArgv: []string{"--session", "k-42"},
 		},
 		{
 			name: "muse-default-model-resume",

@@ -191,7 +191,7 @@ func TestBuildInteractiveRunAcrossHarnesses(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Build err = %v", err)
 		}
-		wantArgv := []string{"--yolo", "--resume", "k-9"}
+		wantArgv := []string{"--yolo", "--session", "k-9"}
 		if !slices.Equal(res.Argv, wantArgv) {
 			t.Fatalf("Argv = %v, want %v", res.Argv, wantArgv)
 		}

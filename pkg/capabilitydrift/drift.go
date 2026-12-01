@@ -107,7 +107,7 @@ func SupportWindows() []VersionWindow {
 		},
 		{
 			System:              kimi.New().ID(),
-			CurrentRelease:      "2.6.3",
+			CurrentRelease:      "2.8.1",
 			MinWindowRelease:    "2.6.3",
 			FeatureFloorRelease: "2.6.3",
 			MaxReleaseExclusive: "3.0.0",

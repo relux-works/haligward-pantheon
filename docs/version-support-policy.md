@@ -29,4 +29,4 @@ Because minor releases within `[current - 2 .. current]` can rename or remove CL
 | `antigravity` (`agy`) | `agy` | `1.5.21` | `1.5.16` .. `1.5.x` (`1.3`–`1.5`, floored at `1.5.16`) | `< 2.0.0` |
 | `claude-code` (`claude`) | `claude` | `2.1.333` | `2.1.312` .. `2.1.x` (`2.0`–`2.1`, floored at `2.1.312`) | `< 3.0.0` |
 | `codex` (`codex_cli`) | `codex` | `0.172.0` | `0.170.0` .. `0.172.x` (feature floor `0.163.0`) | `< 1.0.0` |
-| `kimi` (`kimi_code`) | `kimi` | `2.6.3` | `2.4.0` .. `2.6.x` (floored at `2.6.3`) | `< 3.0.0` |
+| `kimi` (`kimi_code`) | `kimi` | `2.8.1` | `2.6.3` .. `2.8.x` (`2.6`–`2.8`, floored at `2.6.3`) | `< 3.0.0` |

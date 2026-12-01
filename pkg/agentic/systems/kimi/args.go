@@ -64,7 +64,7 @@ func Args(req agentic.LaunchRequest, mode agentic.LaunchMode) ([]string, error) 
 		if req.InteractiveSession.Continue {
 			checkArgs = append(checkArgs, "--continue")
 		} else if resumeID != "" {
-			checkArgs = append(checkArgs, "--resume", resumeID)
+			checkArgs = append(checkArgs, "--session", resumeID)
 		}
 		checkArgs = append(checkArgs, req.NativeArgs...)
 		if err := validateInteractiveArgs(checkArgs, permission); err != nil {
