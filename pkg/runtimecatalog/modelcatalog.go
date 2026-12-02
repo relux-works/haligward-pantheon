@@ -10,9 +10,10 @@ import (
 
 // Model catalog, schema model-catalog/1.
 //
-// ~/.curator/catalog.toml lets the operator declare what can be launched as
-// plain strings in a vendor > model > reasoning hierarchy, so a new model or
-// reasoning word needs no code change in this module or its consumers. The
+// ~/.haligward/catalog.toml (legacy fallback: ~/.curator/catalog.toml) lets the
+// operator declare what can be launched as plain strings in a
+// vendor > model > reasoning hierarchy, so a new model or reasoning word needs
+// no code change in this module or its consumers. The
 // file is ADDITIVE to the module's own declarations: it may add models to a
 // registered vendor and add effort words to a model that already has an
 // effort axis. It never removes, renames or narrows a declaration, and it
@@ -31,7 +32,7 @@ import (
 // scale (the module's own or an earlier entry). An unknown or repeated
 // position, or a word already on the scale, refuses the file.
 
-// CatalogFile is the operator model catalog's file name under ~/.curator.
+// CatalogFile is the operator model catalog's file name under the manager config directory.
 const CatalogFile = "catalog.toml"
 
 // catalogEvidenceSource names the evidence an operator-declared row carries.

@@ -62,6 +62,8 @@ func TestSpawnRequestLaunchContextASTInventory(t *testing.T) {
 		"System":                  "resolved runtime system", "SystemModelIdentity": "vendor-owned native model identity",
 		"Model": "admitted vendor model", "Effort": "admitted model effort",
 		"Runtime": "resolved runtime identity", "Vendor": "resolved broker identity",
+		"DefaultModel":       "interactiverun default-model opt-in; direct agentic.BuildPlan input",
+		"InteractiveSession": "interactiverun continue/resume session control; direct agentic.BuildPlan input",
 	}
 	count := 0
 	ast.Inspect(source, func(n ast.Node) bool {

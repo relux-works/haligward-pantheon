@@ -1,0 +1,153 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCapabilitiesPositiveAndNegative(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	code := run([]string{"capabilities"}, strings.NewReader(""), &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("capabilities exit=%d out=%s", code, out.String())
+	}
+	var resp struct {
+		Protocol         string            `json:"protocol"`
+		Provider         string            `json:"provider"`
+		DefaultID        string            `json:"default_id"`
+		Harnesses        []json.RawMessage `json:"harnesses"`
+		ManagedHomeSpecs []json.RawMessage `json:"managed_home_specs"`
+		SessionDrivers   []json.RawMessage `json:"session_drivers"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal capabilities: %v", err)
+	}
+	if resp.Protocol != protocolVersion || resp.Provider != providerName {
+		t.Fatalf("unexpected header: %+v", resp)
+	}
+	if resp.DefaultID != "codex_cli" || len(resp.Harnesses) < 8 || len(resp.ManagedHomeSpecs) < 2 || len(resp.SessionDrivers) < 2 {
+		t.Fatalf("unexpected catalog counts: default=%q harnesses=%d managed=%d drivers=%d",
+			resp.DefaultID, len(resp.Harnesses), len(resp.ManagedHomeSpecs), len(resp.SessionDrivers))
+	}
+
+	// Single harness filter (alias normalization)
+	out.Reset()
+	code = run([]string{"capabilities", "--harness", "claude"}, strings.NewReader(""), &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), `"claude_code"`) {
+		t.Fatalf("capabilities --harness claude failed: code=%d out=%s", code, out.String())
+	}
+
+	// Negative: unknown harness
+	out.Reset()
+	code = run([]string{"capabilities", "--harness", "no_such_harness"}, strings.NewReader(""), &out, &errBuf)
+	if code == 0 || !strings.Contains(out.String(), `"unknown_harness"`) {
+		t.Fatalf("expected unknown_harness refusal, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestHomePlanPositiveAndNegative(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	code := run([]string{"home-plan"}, strings.NewReader(`{"harness":"agy","op":"managed_spec"}`), &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), `"antigravity"`) || !strings.Contains(out.String(), `"HomeFlag"`) {
+		t.Fatalf("home-plan managed_spec failed: code=%d out=%s", code, out.String())
+	}
+
+	out.Reset()
+	code = run([]string{"home-plan"}, strings.NewReader(`{"harness":"claude","op":"release_probe"}`), &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), `"executable":"claude"`) {
+		t.Fatalf("home-plan release_probe failed: code=%d out=%s", code, out.String())
+	}
+
+	// Negative: unknown field rejected by DisallowUnknownFields
+	out.Reset()
+	code = run([]string{"home-plan"}, strings.NewReader(`{"harness":"claude","op":"release_probe","extra":1}`), &out, &errBuf)
+	if code != 2 || !strings.Contains(out.String(), `"invalid_request"`) {
+		t.Fatalf("expected invalid_request for unknown field, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestDriftUnknownHarnessStrict(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	code := run([]string{"drift", "--harness", "unknown_xyz", "--strict"}, strings.NewReader(""), &out, &errBuf)
+	if code == 0 || !strings.Contains(out.String(), `"unknown_harness"`) {
+		t.Fatalf("expected non-zero drift for unknown harness, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestLaunchCompilePositiveAndNegative(t *testing.T) {
+	binDir := t.TempDir()
+	fakeClaude := filepath.Join(binDir, "claude")
+	if err := os.WriteFile(fakeClaude, []byte("#!/bin/sh\necho 2.1.333\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out, errBuf bytes.Buffer
+	req := fmt.Sprintf(`{
+		"spec": {
+			"version": "launch-spec/v1",
+			"seat": "lead-1",
+			"harness": "claude",
+			"model": "claude-opus-4-6",
+			"effort": "high",
+			"permissions": "native",
+			"cwd": "/tmp/work"
+		},
+		"home": "/tmp/managed-home",
+		"env": ["PATH=%s:/usr/bin:/bin"],
+		"tool_release": "2.1.333",
+		"banner_mode": "up"
+	}`, binDir)
+	code := run([]string{"launch-compile"}, strings.NewReader(req), &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("launch-compile failed: code=%d out=%s", code, out.String())
+	}
+	if !strings.Contains(out.String(), `"protocol":"runtime-provider/v1"`) ||
+		!strings.Contains(out.String(), `"claude-opus-4-6"`) ||
+		!strings.Contains(out.String(), `"seat=lead-1 harness=claude_code`) {
+		t.Fatalf("unexpected launch-compile output: %s", out.String())
+	}
+
+	// Negative: unknown field inside launch-compile request fails closed
+	out.Reset()
+	code = run([]string{"launch-compile"}, strings.NewReader(`{"spec":{"version":"launch-spec/v1","seat":"s","harness":"claude","raw_cmd":"rm -rf /"}}`), &out, &errBuf)
+	if code != 2 || !strings.Contains(out.String(), `"invalid_request"`) {
+		t.Fatalf("expected invalid_request on raw_cmd, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestDriverNDJSONClaudeAndNegative(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	stdin := strings.Join([]string{
+		`{"op":"descriptor"}`,
+		`{"op":"begin"}`,
+		`{"op":"snapshot"}`,
+		`{"op":"bogus"}`,
+		`{"op":"close"}`,
+	}, "\n") + "\n"
+	cfg := `{"Lifecycle":"create","NativeSession":"sess-1","NativeRelease":"2.1.312"}`
+	code := run([]string{"driver", "--driver", "claude", "--config", cfg}, strings.NewReader(stdin), &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("driver claude failed: code=%d out=%s", code, out.String())
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 6 {
+		t.Fatalf("expected 6 NDJSON lines (ready + 5 responses), got %d: %s", len(lines), out.String())
+	}
+	if !strings.Contains(lines[0], `"op":"ready"`) || !strings.Contains(lines[0], `"claude-stream-json"`) {
+		t.Fatalf("unexpected ready line: %s", lines[0])
+	}
+	if !strings.Contains(lines[4], `"unsupported_op"`) {
+		t.Fatalf("expected unsupported_op for bogus op, got: %s", lines[4])
+	}
+
+	// Negative: unknown driver fails closed
+	out.Reset()
+	code = run([]string{"driver", "--driver", "no-such-driver"}, strings.NewReader(""), &out, &errBuf)
+	if code == 0 || !strings.Contains(out.String(), `"unknown_driver"`) {
+		t.Fatalf("expected unknown_driver error, got code=%d out=%s", code, out.String())
+	}
+}
