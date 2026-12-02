@@ -1,4 +1,4 @@
-.PHONY: all build test vet regress install clean
+.PHONY: all build test vet regress install clean spec-sync
 
 ROOT_DIR := $(shell pwd)
 CLI_DIR  := $(ROOT_DIR)/tools/agents-management
@@ -59,3 +59,6 @@ install: build
 clean:
 	@rm -f $(CLI_DIR)/agents-management
 	@echo "Cleaned."
+
+spec-sync:
+	axiloom spec sync --commit
