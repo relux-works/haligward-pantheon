@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/launchspec"
 )
 
@@ -18,7 +19,7 @@ func writeStubs(t *testing.T) []string {
 	stubs := map[string]string{
 		"agy":    "#!/bin/sh\necho '1.5.21'\n",
 		"claude": "#!/bin/sh\necho '2.1.333 (Claude Code)'\n",
-		"codex":  "#!/bin/sh\necho 'codex-cli 0.172.0'\n",
+		"codex":  "#!/bin/sh\necho 'codex-cli 0.174.0'\n",
 	}
 	for name, body := range stubs {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
@@ -155,5 +156,43 @@ func TestLaunchSpecApplyOverridesAndRefusals(t *testing.T) {
 	badBackend := []byte(`{"version":"launch-spec/v1","seat":"ok","harness":"codex","backend":"screen"}`)
 	if _, err := launchspec.DecodeSpec(badBackend); !errors.Is(err, launchspec.ErrInvalidSpec) || !strings.Contains(err.Error(), "backend") {
 		t.Fatalf("expected invalid backend refusal, got %v", err)
+	}
+}
+
+// A saved Codex spec compiles against the probed 0.174.0 stub to the exact
+// model, effort, the one yolo bypass and `resume --last`; the same spec on a
+// stub reporting 1.0.0 (past the major cutover) refuses with the unverified
+// release error and no argv. Planning only; the stub never runs a session.
+func TestLaunchSpecCompilesCodexResumeLastOn0174(t *testing.T) {
+	spec := launchspec.LaunchSpec{
+		Seat:        "worker-1",
+		Environment: "default",
+		Harness:     "codex",
+		Model:       "gpt-6.2-sol",
+		Effort:      "high",
+		Permissions: "yolo",
+		Resume:      launchspec.ResumeLast,
+	}
+	opts := launchspec.CompileOptions{Home: "/managed/worker-1/codex_cli", Env: writeStubs(t)}
+	res, err := launchspec.Compile(context.Background(), spec, nil, opts)
+	if err != nil {
+		t.Fatalf("Compile(codex 0.174.0): %v", err)
+	}
+	want := []string{"-m", "gpt-6.2-sol", "-c", `model_reasoning_effort="high"`, "--dangerously-bypass-approvals-and-sandbox", "resume", "--last"}
+	if !slices.Equal(res.Argv, want) {
+		t.Fatalf("argv = %v, want %v", res.Argv, want)
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "codex"), []byte("#!/bin/sh\necho 'codex-cli 1.0.0'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	opts.Env = []string{"HOME=" + t.TempDir(), "PATH=" + dir}
+	refused, err := launchspec.Compile(context.Background(), spec, nil, opts)
+	if !errors.Is(err, agentic.ErrPermissionModeUnverifiedRelease) {
+		t.Fatalf("Compile(codex 1.0.0) err = %v, want ErrPermissionModeUnverifiedRelease", err)
+	}
+	if len(refused.Argv) != 0 {
+		t.Fatalf("refused compile returned argv %v", refused.Argv)
 	}
 }

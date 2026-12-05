@@ -180,6 +180,12 @@ func TestCodex0165Classification(t *testing.T) {
 	checkCodexExactClassification(t, "0.165.0")
 }
 
+// remoteAuthTokenEnvHelpReleases are the exact releases whose recorded root
+// `--help` lists `--remote-auth-token-env <ENV_VAR>` as a value-taking option,
+// so `exec` after it is a command. Listed per observed help, not derived from
+// the classifier's own release rule.
+var remoteAuthTokenEnvHelpReleases = map[string]bool{"0.167.0": true, "0.174.0": true}
+
 func checkCodexExactClassification(t *testing.T, release string) {
 	t.Helper()
 	t.Parallel()
@@ -195,7 +201,7 @@ func checkCodexExactClassification(t *testing.T, release string) {
 		form          agentic.NonInteractiveForm
 		indeterminate bool
 	}{"remote-env-inline", []string{"--remote-auth-token-env=CODEX_REMOTE_TOKEN", "exec"}, "", true}
-	if release == "0.167.0" {
+	if remoteAuthTokenEnvHelpReleases[release] {
 		remoteEnv.form, remoteEnv.indeterminate = agentic.NonInteractiveFormExec, false
 		remoteEnvInline.form, remoteEnvInline.indeterminate = agentic.NonInteractiveFormExec, false
 	}

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -502,9 +503,14 @@ func cmdLaunchCompile(args []string, stdin io.Reader, stdout io.Writer) int {
 	if err := readInputJSON(*inputPath, stdin, &req); err != nil {
 		return writeError(stdout, "invalid_request", err.Error(), 2)
 	}
+	// Never fall back to os.Environ(): callers omitting or passing an empty
+	// req.Env MUST NOT receive arbitrary parent host secrets in compiled env.
+	// Use strictly a minimal non-secret allowlist (PATH/HOME/USER) for binary
+	// lookup when req.Env is omitted or empty.
+	explicitEmptyEnv := req.Env != nil && len(req.Env) == 0
 	env := req.Env
 	if len(env) == 0 {
-		env = os.Environ()
+		env = minimalLaunchLookupEnv()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -543,19 +549,69 @@ func cmdLaunchCompile(args []string, stdin io.Reader, stdout io.Writer) int {
 	if err != nil {
 		return writeError(stdout, launchErrorCode(err), err.Error(), 1)
 	}
+	outEnv := res.Env
+	outOverlay := res.EnvOverlay
+	if explicitEmptyEnv {
+		outOverlay = stripUnrequestedLookupKeys(res.EnvOverlay, req.Context)
+		outEnv = sortedOverlayEnv(outOverlay)
+	}
 	return writeJSON(stdout, map[string]any{
 		"protocol":        protocolVersion,
 		"provider":        providerName,
 		"system":          string(res.System),
 		"binary":          res.Binary,
 		"argv":            res.Argv,
-		"env":             res.Env,
-		"env_overlay":     res.EnvOverlay,
+		"env":             outEnv,
+		"env_overlay":     outOverlay,
 		"home":            res.Home,
 		"tool_release":    res.ToolRelease,
 		"permission_mode": string(res.PermissionMode),
 		"banner":          banner,
 	})
+}
+
+var launchLookupAllowlist = []string{"PATH", "HOME", "USER"}
+
+func minimalLaunchLookupEnv() []string {
+	out := make([]string, 0, len(launchLookupAllowlist))
+	for _, k := range launchLookupAllowlist {
+		if v, ok := os.LookupEnv(k); ok {
+			out = append(out, k+"="+v)
+		}
+	}
+	return out
+}
+
+func stripUnrequestedLookupKeys(overlay map[string]string, frag *agentic.CuratorContext) map[string]string {
+	cleaned := make(map[string]string, len(overlay))
+	for k, v := range overlay {
+		if slices.Contains(launchLookupAllowlist, k) {
+			if frag == nil || frag.Env == nil {
+				continue
+			}
+			if _, declared := frag.Env[k]; !declared {
+				continue
+			}
+		}
+		cleaned[k] = v
+	}
+	return cleaned
+}
+
+func sortedOverlayEnv(overlay map[string]string) []string {
+	if len(overlay) == 0 {
+		return []string{}
+	}
+	keys := make([]string, 0, len(overlay))
+	for k := range overlay {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, k+"="+overlay[k])
+	}
+	return out
 }
 
 func refusalCode(err error, fallback string) string {

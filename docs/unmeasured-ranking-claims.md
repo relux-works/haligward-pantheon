@@ -47,3 +47,11 @@ and lineups captured before implementation at main
 `pkg/vendorplugin/testdata/pre-unmeasured-rows.json` and
 `pkg/vendorplugin/testdata/pre-unmeasured-lineups.json`; the latter includes
 positions and Tied. Historical capture fixtures are not rewritten.
+
+A later, independently sourced change to a ranked row's presentation fact is
+admitted only as an entry in `postCaptureCorrections`
+(`pkg/vendorplugin/fable52_test.go`). The test decodes each capture, requires
+the decode to re-encode to the same bytes, applies each correction only where
+the capture holds its old value exactly once, and compares the result byte for
+byte. Since 2026-12-05 the list holds the `gpt-6.1-sol` and `sol` context
+window, 272000 to 500000, from the codex-cli 0.174.0 `models_cache.json`.

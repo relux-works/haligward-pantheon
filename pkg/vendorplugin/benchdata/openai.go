@@ -157,16 +157,25 @@ const openaiCodexCatalogGPT61 = "the OpenAI Codex CLI model catalog, read with `
 
 // openaiCodexCatalogCurrent is the current Codex CLI model-cache read. Its
 // catalog-only rows below carry availability evidence, not benchmark claims.
-const openaiCodexCatalogCurrent = "OpenAI Codex CLI models_cache.json (codex-cli 0.167.0, read 2026-11-24)"
+//
+// At codex-cli 0.174.0 on 2026-12-05 the cache lists gpt-6.2-sol (priority 1,
+// context_window 500000), gpt-6.2-astra (2, 272000), gpt-6.1-terra (3, 500000),
+// gpt-reserve (4, hidden), gpt-6.1-sol (5, now 500000), gpt-6-astra (6),
+// gpt-6-sol (7), gpt-6-luna (8), gpt-5.6-sol (9, hidden, retiring 2026-12-23
+// with upgrade gpt-6.2-sol), gpt-5.6-terra (10, hidden, retiring 2026-12-23
+// with upgrade gpt-6.1-terra), gpt-5.6-luna (11) and codex-auto-review (12,
+// hidden). Every row states max_context_window 872000.
+const openaiCodexCatalogCurrent = "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)"
 
 // The cache default is recorded in the evidence and as Effort.Recommended.
 // resolveEffort applies that recommendation when an unmeasured row omits
-// effort. The cache also lists `ultra` for three rows; module policy excludes
-// it from the accepted vocabulary because it is a delegation mode.
+// effort. The cache also lists `ultra` for the three current explicit-ID rows
+// (and for several ranked rows); module policy excludes it from the accepted
+// vocabulary because it is a delegation mode.
 func openaiUnmeasuredFromCurrentCatalog(id, defaultEffort string, contextWindow int, supportedEfforts string) *UnmeasuredClaim {
 	return &UnmeasuredClaim{
 		Kind:   "unmeasured",
-		AsOf:   "2026-11-24",
+		AsOf:   "2026-12-05",
 		Source: openaiCodexCatalogCurrent,
 		Observation: "models_cache.json lists " + id + " with default_reasoning_level \"" + defaultEffort +
 			"\", context_window " + strconv.Itoa(contextWindow) +
@@ -277,6 +286,13 @@ func openaiSolEffort() EffortDeclaration {
 func openaiSol61Effort() EffortDeclaration {
 	return openaiEffortRequired("medium", []string{"low", "medium", "high", "xhigh", "max"})
 }
+
+// openaiSol61ContextWindowTokens is gpt-6.1-sol's context window, declared
+// once for the identity row and the `sol` alias. The codex-cli 0.174.0
+// models_cache.json read of 2026-12-05 states context_window 500000
+// (max_context_window 872000) for gpt-6.1-sol; 500000 is the window the
+// installed CLI runs the model with.
+const openaiSol61ContextWindowTokens = 500_000
 
 // sol61Rank is gpt-6.1-sol's rank, handed to the identity and to `sol`.
 // Unmeasured, so INTERPOLATED: 47, strictly between gpt-6-astra's measured 48
@@ -422,12 +438,16 @@ var openaiModels = []Model{
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "gpt-6.1-sol",
-		Description:         "The latest sol workhorse: everyday and hard agentic coding below astra; the row the floating `sol` spelling executes as",
-		Rank:                openaiSol61Rank("the catalog presents this row at picker priority 1 and describes it as \"Latest workhorse model for coding and everyday work.\"; the source registry contains NO row for gpt-6.1-sol and this score is therefore not a ported one"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiSol61Effort(),
-		ContextWindowTokens: 272_000,
+		ID:          "gpt-6.1-sol",
+		Description: "The latest sol workhorse: everyday and hard agentic coding below astra; the row the floating `sol` spelling executes as",
+		Rank:        openaiSol61Rank("the catalog presents this row at picker priority 1 and describes it as \"Latest workhorse model for coding and everyday work.\"; the source registry contains NO row for gpt-6.1-sol and this score is therefore not a ported one"),
+		Lifecycle:   LifecycleCurrent,
+		Effort:      openaiSol61Effort(),
+		// 500000 since the codex-cli 0.174.0 cache read of 2026-12-05
+		// (openaiCodexCatalogCurrent); the 0.159.0 read stated 272000. The
+		// window is a presentation fact: the rank and its evidence above are
+		// unchanged, and the `sol` alias mirrors this value.
+		ContextWindowTokens: openaiSol61ContextWindowTokens,
 		Systems:             []string{"codex"},
 	},
 	{
@@ -499,10 +519,11 @@ var openaiModels = []Model{
 				Source:      openaiCodexCatalogGPT61,
 				Observation: "the catalog's ten rows are gpt-6.1-sol, gpt-6-astra, gpt-6-sol, gpt-6-luna, gpt-reserve, gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5 and codex-auto-review; NONE is spelled `sol`, which is why this row declares AliasOf instead of reaching argv under its own id",
 			}),
-		AliasOf:             "gpt-6.1-sol",
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiSol61Effort(),
-		ContextWindowTokens: 272_000,
+		AliasOf:   "gpt-6.1-sol",
+		Lifecycle: LifecycleCurrent,
+		Effort:    openaiSol61Effort(),
+		// The identity's window: one model, one window (checkAliases).
+		ContextWindowTokens: openaiSol61ContextWindowTokens,
 		Systems:             []string{"codex"},
 	},
 	{

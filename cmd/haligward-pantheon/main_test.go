@@ -119,6 +119,80 @@ func TestLaunchCompilePositiveAndNegative(t *testing.T) {
 	}
 }
 
+func TestLaunchCompileDoesNotLeakParentEnvSecrets(t *testing.T) {
+	binDir := t.TempDir()
+	fakeClaude := filepath.Join(binDir, "claude")
+	if err := os.WriteFile(fakeClaude, []byte("#!/bin/sh\necho 2.1.333\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakeCodex := filepath.Join(binDir, "codex")
+	if err := os.WriteFile(fakeCodex, []byte("#!/bin/sh\necho codex-cli 0.174.0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/tmp/codex-path:"+binDir+":/usr/bin:/bin")
+	t.Setenv("SECRET_TOKEN", "leak")
+
+	cases := []struct {
+		name             string
+		harness          string
+		model            string
+		release          string
+		envField         string
+		wantNoHostLookup bool
+	}{
+		{name: "claude_omitted_env", harness: "claude", model: "claude-opus-4-6", release: "2.1.333", envField: "", wantNoHostLookup: false},
+		{name: "claude_explicit_empty_env", harness: "claude", model: "claude-opus-4-6", release: "2.1.333", envField: `"env": [],`, wantNoHostLookup: true},
+		{name: "codex_explicit_empty_env_rewritten_path", harness: "codex", model: "gpt-6.2-astra", release: "0.174.0", envField: `"env": [],`, wantNoHostLookup: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errBuf bytes.Buffer
+			req := fmt.Sprintf(`{
+				"spec": {
+					"version": "launch-spec/v1",
+					"seat": "lead-1",
+					"harness": %q,
+					"model": %q,
+					"effort": "high",
+					"permissions": "native",
+					"cwd": "/tmp/work"
+				},
+				"home": %q,
+				%s
+				"tool_release": %q
+			}`, tc.harness, tc.model, t.TempDir(), tc.envField, tc.release)
+			code := run([]string{"launch-compile"}, strings.NewReader(req), &out, &errBuf)
+			if code != 0 {
+				t.Fatalf("launch-compile failed: code=%d", code)
+			}
+			var resp struct {
+				Env        []string          `json:"env"`
+				EnvOverlay map[string]string `json:"env_overlay"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+				t.Fatalf("unmarshal response: %v", err)
+			}
+			for _, entry := range resp.Env {
+				k, v, _ := strings.Cut(entry, "=")
+				if k == "SECRET_TOKEN" || strings.Contains(v, "leak") {
+					t.Fatalf("parent host secret key %q leaked in res.Env", k)
+				}
+				if tc.wantNoHostLookup && (k == "PATH" || k == "HOME" || k == "USER") {
+					t.Fatalf("explicit empty env leaked host lookup key %q in res.Env", k)
+				}
+			}
+			for k, v := range resp.EnvOverlay {
+				if k == "SECRET_TOKEN" || strings.Contains(v, "leak") {
+					t.Fatalf("parent host secret key %q leaked in res.EnvOverlay", k)
+				}
+				if tc.wantNoHostLookup && (k == "PATH" || k == "HOME" || k == "USER") {
+					t.Fatalf("explicit empty env leaked host lookup key %q in res.EnvOverlay", k)
+				}
+			}
+		})
+	}
+}
+
 func TestDriverNDJSONClaudeAndNegative(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	stdin := strings.Join([]string{

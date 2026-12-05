@@ -100,8 +100,8 @@ func SupportWindows() []VersionWindow {
 		},
 		{
 			System:              codex.New().ID(),
-			CurrentRelease:      "0.172.0",
-			MinWindowRelease:    "0.170.0",
+			CurrentRelease:      "0.174.0",
+			MinWindowRelease:    "0.172.0",
 			FeatureFloorRelease: "0.163.0",
 			MaxReleaseExclusive: "1.0.0",
 		},
@@ -129,6 +129,13 @@ func WindowFor(envID string) (VersionWindow, bool) {
 
 // EvaluateRelease classifies detectedRelease against w under the sliding
 // [current-2 .. current] minor policy + clean major-bump cutover rule.
+//
+// Pantheon separates window-mode launch admissibility ([feature_floor, next_major),
+// e.g. Codex [0.163.0, 1.0.0) and Claude [2.1.312, 3.0.0)) from exact-release
+// qualification (<= current_release). Same-major releases newer than
+// current_release remain runnable in window mode while live --help/schema
+// probes pass, but emit an explicit unverified_newer_minor warning so
+// unqualified newer minors are visibly surfaced rather than silently green.
 func EvaluateRelease(w VersionWindow, detectedRelease string) []DriftFinding {
 	rel := strings.TrimSpace(detectedRelease)
 	if rel == "" {
@@ -170,6 +177,14 @@ func EvaluateRelease(w VersionWindow, detectedRelease string) []DriftFinding {
 			Severity: SeverityWarn,
 			Detail:   fmt.Sprintf("%s %s is outside sliding [current-2..current] window [%s .. %s]", w.System, rel, w.MinWindowRelease, w.CurrentRelease),
 			Hint:     fmt.Sprintf("upgrade %s CLI toward %s", w.System, w.CurrentRelease),
+		}}
+	}
+	if cmp, ok := releasegrammar.CompareReleaseTriple(rel, w.CurrentRelease); ok && cmp > 0 {
+		return []DriftFinding{{
+			Code:     "unverified_newer_minor",
+			Severity: SeverityWarn,
+			Detail:   fmt.Sprintf("%s %s is newer than qualified current_release %s (window-mode ceiling <%s; flags probed dynamically)", w.System, rel, w.CurrentRelease, w.MaxReleaseExclusive),
+			Hint:     fmt.Sprintf("qualify %s %s and bump current_release in Pantheon capabilitydrift", w.System, rel),
 		}}
 	}
 	return nil

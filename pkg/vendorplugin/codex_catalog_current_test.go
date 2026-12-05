@@ -29,7 +29,8 @@ func TestCurrentCodexCatalogRowsResolveThroughCodexCLI(t *testing.T) {
 		{"gpt-6.1-terra", "low", 500_000, true},
 		{"gpt-reserve", "medium", 272_000, true},
 		{"codex-auto-review", "medium", 272_000, true},
-		{"gpt-6.1-sol", "medium", 272_000, false},
+		// The ranked neighbour; its window follows the codex-cli 0.174.0 cache.
+		{"gpt-6.1-sol", "medium", 500_000, false},
 	}
 
 	runtime, err := vendorplugin.Default.ResolveRuntime("codex")
@@ -91,7 +92,7 @@ func TestCurrentCodexCatalogRowsResolveThroughCodexCLI(t *testing.T) {
 				t.Fatalf("catalog-only row %q has rank/measurement claims: rank=%+v unmeasured=%+v", tc.model, model.Rank, model.Unmeasured)
 			}
 			if tc.unmeasured {
-				if model.Unmeasured.Kind != vendorplugin.UnmeasuredClaimKind || model.Unmeasured.AsOf != "2026-11-24" || model.Unmeasured.Source != "OpenAI Codex CLI models_cache.json (codex-cli 0.167.0, read 2026-11-24)" {
+				if model.Unmeasured.Kind != vendorplugin.UnmeasuredClaimKind || model.Unmeasured.AsOf != "2026-12-05" || model.Unmeasured.Source != "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)" {
 					t.Fatalf("catalog provenance = %+v, want the current Codex CLI model-cache read", model.Unmeasured)
 				}
 				for _, want := range []string{
@@ -191,4 +192,197 @@ func TestUnknownCodexCatalogModelStillRefuses(t *testing.T) {
 	if !reflect.DeepEqual(result, vendorplugin.BuildLaunchResult{}) {
 		t.Fatalf("unknown model refusal returned a partial plan: %+v", result)
 	}
+}
+
+// codex0174 is the Codex CLI release whose models_cache.json the current
+// catalog rows cite (codex-cli 0.174.0, read 2026-12-05).
+const codex0174 = "0.174.0"
+
+// currentCodexExplicitIDRows are the rows the 0.174.0 cache lists at
+// priorities 1..3. This module admits them by exact id only: availability
+// evidence, no rank, never an alias and never an alias target.
+var currentCodexExplicitIDRows = []vendorplugin.ModelID{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}
+
+// codexCurrentRequest is an interactive codex_cli request for model at effort
+// on release under yolo, so the release's permission row is consulted. The
+// exec assignment prompt has no interactive channel and is cleared.
+func codexCurrentRequest(t *testing.T, model vendorplugin.ModelID, effort, release string) vendorplugin.SpawnRequest {
+	t.Helper()
+	req := vendorCuratorRequest(t, curatorVendorCase{
+		runtime: "codex", model: model, environment: "codex_cli", homeVariable: "CODEX_HOME",
+	})
+	req.Effort, req.ToolRelease, req.PermissionMode = effort, release, agentic.PermissionModeYolo
+	req.Prompt, req.PromptPath = nil, ""
+	return req
+}
+
+// codexExecRequest is the exec twin of codexCurrentRequest: the assignment
+// prompt stays and no permission mode is set, because exec owns its bypass.
+func codexExecRequest(t *testing.T, model vendorplugin.ModelID, effort, release string) vendorplugin.SpawnRequest {
+	t.Helper()
+	req := vendorCuratorRequest(t, curatorVendorCase{
+		runtime: "codex", model: model, environment: "codex_cli", homeVariable: "CODEX_HOME",
+	})
+	req.Effort, req.ToolRelease = effort, release
+	return req
+}
+
+// Each current explicit-ID row plans through codex_cli on release 0.174.0 at
+// xhigh, high and low, in both exec and interactive yolo: the exact id is both
+// Requested and Launched, `-m <id>` and the given effort reach argv, and the
+// interactive plan carries the release's one bypass flag. Planning only; no
+// model is executed and no capability is claimed.
+func TestCurrentCodexExplicitIDRowsPlanOn0174AtProbedEfforts(t *testing.T) {
+	for _, model := range currentCodexExplicitIDRows {
+		for _, effort := range []string{"xhigh", "high", "low"} {
+			t.Run(string(model)+"/"+effort, func(t *testing.T) {
+				for _, mode := range []agentic.LaunchMode{agentic.LaunchModeExec, agentic.LaunchModeInteractive} {
+					req := codexCurrentRequest(t, model, effort, codex0174)
+					if mode == agentic.LaunchModeExec {
+						req = codexExecRequest(t, model, effort, codex0174)
+					}
+					result, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, req, mode)
+					if err != nil {
+						t.Fatalf("BuildLaunchWithEnvironment(%q, effort=%q, release=%s, mode=%s): %v", model, effort, codex0174, mode, err)
+					}
+					plan := result.Plan
+					if plan.System != "codex" {
+						t.Fatalf("%s plan resolved system %q, want codex", mode, plan.System)
+					}
+					if plan.ModelIdentity.Requested != string(model) || plan.ModelIdentity.Launched != string(model) {
+						t.Fatalf("%s model identity = %+v, want exact id %q requested and launched", mode, plan.ModelIdentity, model)
+					}
+					if !argvPair(plan.Argv, "-m", string(model)) {
+						t.Fatalf("%s argv %q does not select exact model %q", mode, plan.Argv, model)
+					}
+					if !argvPair(plan.Argv, "-c", `model_reasoning_effort="`+effort+`"`) {
+						t.Fatalf("%s argv %q does not carry effort %q", mode, plan.Argv, effort)
+					}
+					if got := countArg(plan.Argv, "--dangerously-bypass-approvals-and-sandbox"); got != 1 {
+						t.Fatalf("%s argv %q carries %d bypass flags, want exactly one", mode, plan.Argv, got)
+					}
+				}
+			})
+		}
+	}
+}
+
+// The three rows remain current explicit-ID rows after the refresh: current
+// lifecycle, availability-only (no rank, no bench observation), not in the
+// ranked lineup, not an alias, and no row of any spelling aliases to them.
+func TestCurrentCodexExplicitIDRowsStayUnrankedAndAliasFree(t *testing.T) {
+	v, ok := vendorplugin.Default.Lookup("openai")
+	if !ok {
+		t.Fatal("openai vendor is not registered")
+	}
+	byID := map[vendorplugin.ModelID]vendorplugin.Model{}
+	for _, m := range v.Models() {
+		byID[m.ID] = m
+	}
+	lineup := map[vendorplugin.ModelID]bool{}
+	for _, ranked := range vendorplugin.LineupOf(v) {
+		lineup[ranked.Model.ID] = true
+	}
+	for _, id := range currentCodexExplicitIDRows {
+		m, found := byID[id]
+		if !found {
+			t.Fatalf("openai does not declare %q", id)
+		}
+		if m.Lifecycle != vendorplugin.LifecycleCurrent || m.Rank != nil || m.Unmeasured == nil || m.AliasOf != "" || m.Recommended {
+			t.Errorf("%q is not a current, unranked, alias-free explicit-ID row: %+v", id, m)
+		}
+		if lineup[id] {
+			t.Errorf("%q entered the ranked lineup", id)
+		}
+		for _, other := range v.Models() {
+			if other.AliasOf == id {
+				t.Errorf("%q aliases to the unmeasured row %q", other.ID, id)
+			}
+		}
+	}
+	// Positive control: the lineup is not empty and holds the ranked heads, so
+	// the absence above is not an empty-lineup artefact.
+	for _, ranked := range []vendorplugin.ModelID{"gpt-6-astra", "gpt-6.1-sol"} {
+		if !lineup[ranked] {
+			t.Errorf("ranked head %q is missing from the lineup", ranked)
+		}
+	}
+}
+
+// The floating spellings keep their declared targets on 0.174.0: `astra` and
+// `sol` launch as gpt-6-astra and gpt-6.1-sol, never as the newer explicit-ID
+// rows, and `sol` mirrors gpt-6.1-sol's refreshed 500000-token window.
+func TestCodexAliasesKeepTheirTargetsOn0174(t *testing.T) {
+	v, ok := vendorplugin.Default.Lookup("openai")
+	if !ok {
+		t.Fatal("openai vendor is not registered")
+	}
+	windows := map[vendorplugin.ModelID]int{}
+	for _, m := range v.Models() {
+		windows[m.ID] = m.ContextWindowTokens
+	}
+	for _, tc := range []struct {
+		alias, target vendorplugin.ModelID
+		window        int
+	}{
+		{"astra", "gpt-6-astra", 272_000},
+		{"sol", "gpt-6.1-sol", 500_000},
+	} {
+		t.Run(string(tc.alias), func(t *testing.T) {
+			if windows[tc.alias] != tc.window || windows[tc.target] != tc.window {
+				t.Fatalf("context windows %s=%d %s=%d, want both %d", tc.alias, windows[tc.alias], tc.target, windows[tc.target], tc.window)
+			}
+			req := codexCurrentRequest(t, tc.alias, "high", codex0174)
+			result, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, req, agentic.LaunchModeInteractive)
+			if err != nil {
+				t.Fatalf("BuildLaunchWithEnvironment(%q): %v", tc.alias, err)
+			}
+			identity := result.Plan.ModelIdentity
+			if identity.Requested != string(tc.alias) || identity.Launched != string(tc.target) {
+				t.Fatalf("model identity = %+v, want %q launched as %q", identity, tc.alias, tc.target)
+			}
+			if !argvPair(result.Plan.Argv, "-m", string(tc.target)) || slices.Contains(result.Plan.Argv, string(tc.alias)) {
+				t.Fatalf("argv %q must select %q and never the alias spelling %q", result.Plan.Argv, tc.target, tc.alias)
+			}
+		})
+	}
+}
+
+// ultra stays refused on the 0.174.0 release even though the cache lists it,
+// and a release outside the qualified Codex range refuses yolo for the same
+// rows with no partial plan. The 0.174.0 plans above are the positive control.
+func TestCurrentCodexExplicitIDRowsRefuseOn0174(t *testing.T) {
+	for _, model := range currentCodexExplicitIDRows {
+		t.Run(string(model)+"/ultra", func(t *testing.T) {
+			req := codexCurrentRequest(t, model, "ultra", codex0174)
+			result, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, req, agentic.LaunchModeInteractive)
+			if !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) {
+				t.Fatalf("effort=ultra error = %v, want ErrEffortNotInVocabulary", err)
+			}
+			if !reflect.DeepEqual(result, vendorplugin.BuildLaunchResult{}) {
+				t.Fatalf("ultra refusal returned a partial plan: %+v", result)
+			}
+		})
+		t.Run(string(model)+"/unqualified-release", func(t *testing.T) {
+			req := codexCurrentRequest(t, model, "high", "1.0.0")
+			result, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, req, agentic.LaunchModeInteractive)
+			if !errors.Is(err, agentic.ErrPermissionModeUnverifiedRelease) {
+				t.Fatalf("release 1.0.0 error = %v, want ErrPermissionModeUnverifiedRelease", err)
+			}
+			if !reflect.DeepEqual(result, vendorplugin.BuildLaunchResult{}) {
+				t.Fatalf("unqualified-release refusal returned a partial plan: %+v", result)
+			}
+		})
+	}
+}
+
+// countArg counts exact occurrences of arg in argv.
+func countArg(argv []string, arg string) int {
+	n := 0
+	for _, a := range argv {
+		if a == arg {
+			n++
+		}
+	}
+	return n
 }

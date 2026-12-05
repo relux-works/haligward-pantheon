@@ -93,7 +93,9 @@ var declaredHereRows = map[vendorplugin.ModelID]vendorplugin.VendorID{
 	"gpt-6-sol":             "openai",
 	// gpt-6.1-sol, read off codex-cli 0.159.0 on 2026-09-29; `sol` moved to it.
 	"gpt-6.1-sol": "openai",
-	// Catalog-only availability rows read from codex-cli 0.167.0 on 2026-11-24.
+	// Catalog-only availability rows first read from codex-cli 0.167.0 on
+	// 2026-11-24; their evidence now cites the codex-cli 0.174.0 read of
+	// 2026-12-05.
 	"gpt-6.2-sol":       "openai",
 	"gpt-6.2-astra":     "openai",
 	"gpt-6.1-terra":     "openai",
@@ -191,7 +193,7 @@ const googleNeonCatalogEvidence = "Google Antigravity model catalog " +
 // declaredHereUnmeasuredCatalogEvidence pins the source accepted for
 // availability-only rows that come from a model catalog rather than a probe.
 var declaredHereUnmeasuredCatalogEvidence = map[vendorplugin.VendorID]string{
-	"openai": "OpenAI Codex CLI models_cache.json (codex-cli 0.167.0, read 2026-11-24)",
+	"openai": "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)",
 	"google": googleNeonCatalogEvidence,
 }
 

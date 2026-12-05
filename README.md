@@ -219,6 +219,7 @@ logs and tables go under `.temp/`. CR validation runs `make vet` and `make test`
   | `codex` | 0.153.2 | `permission-grammar-v2` | `--dangerously-bypass-approvals-and-sandbox` |
   | `codex` | 0.164.0 | `permission-grammar-v3` | `--dangerously-bypass-approvals-and-sandbox` |
   | `codex` | 0.167.0 | `permission-grammar-v3` | `--dangerously-bypass-approvals-and-sandbox` |
+  | `codex` | 0.174.0 | `permission-grammar-v3` | `--dangerously-bypass-approvals-and-sandbox` |
   | `muse` | attested build, any release | `permission-grammar-v1` | `--yolo` (help evidence) |
   | `pi` | 0.84.2 | `permission-grammar-v1` | unsupported (`ErrPermissionModeUnsupported`) |
   | `pi-native` | 0.84.2 | `permission-grammar-v1` | unsupported (`ErrPermissionModeUnsupported`) |
@@ -232,6 +233,14 @@ logs and tables go under `.temp/`. CR validation runs `make vet` and `make test`
   observed in the qualified permission subset. The record is proposed in
   [Curator draft PR 239](https://github.com/relux-works/curator/pull/239).
   No model or gateway transport was qualified.
+  Codex 0.174.0 runs the same exact-release planner checks
+  (`pkg/agentic/systems/codex/policy_0174_test.go`) plus a help-contract test
+  that, when codex-cli 0.174.x is on `PATH`, reads its root, `resume` and
+  `exec` help and requires every flag the plugin emits and the closed approval
+  and sandbox value sets; it skips when no such binary is installed. There is
+  no independent qualification record, config-validation or schema read for
+  0.174.0. Its help adds root options `--cloud` and `--env <ENV_ID>`, which are
+  not modeled and so classify as indeterminate.
   V3 retains the closed V2 subset and refuses `--yolo`, `--not-so-yolo` and
   attached `-a…` / `-s…` forms under yolo because their interaction with the
   bypass was not qualified. It leaves caller arguments untouched. New or removed
@@ -345,9 +354,9 @@ interactive result.
 | `claude_code` | `claude-code` | `2.1.312` | print | short flag `-p` |
 | `claude_code` | `claude-code` | `2.1.312` | print | equals value `--print=true` |
 | `claude_code` | `claude-code` | `2.1.312` | print | flag followed by a separate prompt |
-| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0` | exec (`exec` or `e`) | first command token |
-| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0` | exec (`exec` or `e`) | after an equals-form root option |
-| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0` | exec (`exec` or `e`) | after a separate-value root option |
+| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0`, `0.174.0` | exec (`exec` or `e`) | first command token |
+| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0`, `0.174.0` | exec (`exec` or `e`) | after an equals-form root option |
+| `codex_cli` | `codex` | `0.153.2`, `0.164.0`, `0.167.0`, `0.174.0` | exec (`exec` or `e`) | after a separate-value root option |
 | `pi` | `pi-native` | `0.84.2` | print | short flag `-p` |
 | `pi` | `pi-native` | `0.84.2` | print | equals value `--print=true` |
 | `pi` | `pi-native` | `0.84.2` | print | flag followed by a separate prompt |
@@ -384,6 +393,8 @@ fails closed even for this reporting API.
 | `codex` | `0.164.0` | `yolo` | plugin-owned mapping | `permission-grammar-v3` |
 | `codex` | `0.167.0` | `native` | no module-owned flag | `permission-grammar-v3` |
 | `codex` | `0.167.0` | `yolo` | plugin-owned mapping | `permission-grammar-v3` |
+| `codex` | `0.174.0` | `native` | no module-owned flag | `permission-grammar-v3` |
+| `codex` | `0.174.0` | `yolo` | plugin-owned mapping | `permission-grammar-v3` |
 | `pi-native` | `0.84.2` | `native` | no module-owned flag | `permission-grammar-v1` |
 | `pi-native` | `0.84.2` | `yolo` | `ErrPermissionModeUnsupported` | — |
 
@@ -1570,6 +1581,17 @@ tying a PORTED one, because that publishes an equality no capture recorded, and
 an alias tying its own identity records nothing about two models. It is also
 why its rank rests on a SECOND catalog read, quoted for what the catalog does
 NOT contain rather than for what it does.
+
+`gpt-6.2-sol` (500000-token window), `gpt-6.2-astra` (272000) and
+`gpt-6.1-terra` (500000) are current Codex rows admitted by exact id only. They
+rest on the codex-cli 0.174.0 `models_cache.json` read of 2026-12-05, which
+lists them at picker priorities 1 to 3. Each is `Unmeasured`: it carries
+availability evidence and no rank, never enters the lineup, and is neither an
+alias nor an alias target, so `astra` → `gpt-6-astra` and `sol` → `gpt-6.1-sol`
+are unchanged. Each accepts `low` to `max`, uses the cache default `low` when
+an explicit request omits effort, and refuses the cache's `ultra`. The same
+read states a 500000-token window for `gpt-6.1-sol`, so that row and its `sol`
+alias moved from 272000 to 500000; their rank is unchanged.
 
 ### Alias identity resolution
 
