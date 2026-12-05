@@ -1,7 +1,7 @@
 # Haligward Pantheon — Unified Compiled Specification
 
 - **Project ID:** `proj_tytr4p7oogmkymvrrw4tsq7scy`
-- **Board Sequence (`board_seq`):** `47`
+- **Board Sequence (`board_seq`):** `55`
 - **Published Nodes:** `8` (`10` support edges)
 
 ## Table of Contents

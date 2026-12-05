@@ -1,170 +1,170 @@
 {
-  "schema": "axiloom-spec-graph/v2",
+  "board_seq": 55,
+  "edges": [
+    {
+      "kind": "supports",
+      "source": "AXIOM-001",
+      "target": "SPEC-001"
+    },
+    {
+      "kind": "supports",
+      "source": "AXIOM-001",
+      "target": "SPEC-002"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-001",
+      "target": "CONF-001"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-001",
+      "target": "REG-001"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-001",
+      "target": "SPEC-003"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-002",
+      "target": "CONF-002"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-002",
+      "target": "REG-001"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-002",
+      "target": "SPEC-003"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-003",
+      "target": "CONF-003"
+    },
+    {
+      "kind": "supports",
+      "source": "SPEC-003",
+      "target": "REG-001"
+    }
+  ],
+  "nodes": [
+    {
+      "depth": 0,
+      "entity_id": "ent_ao5iwsm3aq5uyiwvppyjgiwjiu",
+      "file": "specs/AXIOM-001.md",
+      "key": "AXIOM-001",
+      "rev_id": "rev_busexn7nlnxuxhwl6ex3fnylcq",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "AXIOM-001: Haligward Pantheon Foundation — Isolated Multi-Harness Runtime Adaptation & Provider-Neutral Boundary",
+      "type": "axiom"
+    },
+    {
+      "depth": 1,
+      "entity_id": "ent_ccw3rnkgeddzfc3bxux56uamfa",
+      "file": "specs/SPEC-001.md",
+      "key": "SPEC-001",
+      "rev_id": "rev_vpvh6h24sm5qel2h4z2hdje3lm",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-001: 3-Facet Agent Runtime Contracts (ManagedHome, LaunchSpec, SessionDriver)",
+      "type": "spec"
+    },
+    {
+      "depth": 1,
+      "entity_id": "ent_35w6c24vpy77vsqisrt44pz3na",
+      "file": "specs/SPEC-002.md",
+      "key": "SPEC-002",
+      "rev_id": "rev_zjefjxdmsvolelk26xb2fuoqq4",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-002: ProviderQuota, CapabilityDrift & Sliding [current-2..current] CLI Version Policy",
+      "type": "spec"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_e6miranptaklbz446dkwbcwec4",
+      "file": "specs/SPEC-003.md",
+      "key": "SPEC-003",
+      "rev_id": "rev_nayvzywlr5zn6hwckpyzgxcyie",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-003: RuntimeProvider Closed JSON CLI Wire Contract (cmd/haligward-pantheon)",
+      "type": "spec"
+    },
+    {
+      "depth": 3,
+      "entity_id": "ent_honpnzkaorudso52ux4hfr2tqy",
+      "file": "specs/REG-001.md",
+      "key": "REG-001",
+      "rev_id": "rev_j5cvvbthbdpovv6xl7lezgqdhq",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "REG-001: Haligward Pantheon Closed Schema, Capability, Drift & Refusal Code Registry",
+      "type": "registry"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_7sjpyufb3dxpd2jmtw262qhmae",
+      "file": "specs/CONF-001.md",
+      "key": "CONF-001",
+      "rev_id": "rev_uan3gclmopgyjjqgy4uvivuhoq",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-001: 3-Facet Agent Runtime Contracts Conformance Suite (SPEC-001)",
+      "type": "conformance"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_gz6ooliusal6hbtnyr7uwbn62m",
+      "file": "specs/CONF-002.md",
+      "key": "CONF-002",
+      "rev_id": "rev_5nhn5fttvb6kdrc3a7abalz5ym",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-002: ProviderQuota, CapabilityDrift & Sliding Version Policy Conformance Suite (SPEC-002)",
+      "type": "conformance"
+    },
+    {
+      "depth": 3,
+      "entity_id": "ent_w6q6nvwp7zncnz6kukdakmnuxa",
+      "file": "specs/CONF-003.md",
+      "key": "CONF-003",
+      "rev_id": "rev_lt4idlta7w4scbom7ydzbfprdq",
+      "rev_no": 1,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-003: RuntimeProvider Closed JSON CLI Wire Contract Conformance Suite (SPEC-003)",
+      "type": "conformance"
+    }
+  ],
   "project_id": "proj_tytr4p7oogmkymvrrw4tsq7scy",
-  "project_slug": "haligward-pantheon",
   "project_name": "Haligward Pantheon",
-  "board_seq": 47,
+  "project_slug": "haligward-pantheon",
+  "schema": "axiloom-spec-graph/v2",
   "stats": {
-    "total_nodes": 8,
+    "by_state": {
+      "accepted": 8
+    },
     "by_type": {
       "axiom": 1,
       "conformance": 3,
       "registry": 1,
       "spec": 3
     },
-    "by_state": {
-      "accepted": 8
-    },
-    "support_edges": 10
-  },
-  "nodes": [
-    {
-      "key": "AXIOM-001",
-      "entity_id": "ent_ao5iwsm3aq5uyiwvppyjgiwjiu",
-      "type": "axiom",
-      "title": "AXIOM-001: Haligward Pantheon Foundation — Isolated Multi-Harness Runtime Adaptation \u0026 Provider-Neutral Boundary",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_busexn7nlnxuxhwl6ex3fnylcq",
-      "depth": 0,
-      "file": "specs/AXIOM-001.md"
-    },
-    {
-      "key": "SPEC-001",
-      "entity_id": "ent_ccw3rnkgeddzfc3bxux56uamfa",
-      "type": "spec",
-      "title": "SPEC-001: 3-Facet Agent Runtime Contracts (ManagedHome, LaunchSpec, SessionDriver)",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_vpvh6h24sm5qel2h4z2hdje3lm",
-      "depth": 1,
-      "file": "specs/SPEC-001.md"
-    },
-    {
-      "key": "SPEC-002",
-      "entity_id": "ent_35w6c24vpy77vsqisrt44pz3na",
-      "type": "spec",
-      "title": "SPEC-002: ProviderQuota, CapabilityDrift \u0026 Sliding [current-2..current] CLI Version Policy",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_zjefjxdmsvolelk26xb2fuoqq4",
-      "depth": 1,
-      "file": "specs/SPEC-002.md"
-    },
-    {
-      "key": "SPEC-003",
-      "entity_id": "ent_e6miranptaklbz446dkwbcwec4",
-      "type": "spec",
-      "title": "SPEC-003: RuntimeProvider Closed JSON CLI Wire Contract (cmd/haligward-pantheon)",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_nayvzywlr5zn6hwckpyzgxcyie",
-      "depth": 2,
-      "file": "specs/SPEC-003.md"
-    },
-    {
-      "key": "REG-001",
-      "entity_id": "ent_honpnzkaorudso52ux4hfr2tqy",
-      "type": "registry",
-      "title": "REG-001: Haligward Pantheon Closed Schema, Capability, Drift \u0026 Refusal Code Registry",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_j5cvvbthbdpovv6xl7lezgqdhq",
-      "depth": 3,
-      "file": "specs/REG-001.md"
-    },
-    {
-      "key": "CONF-001",
-      "entity_id": "ent_7sjpyufb3dxpd2jmtw262qhmae",
-      "type": "conformance",
-      "title": "CONF-001: 3-Facet Agent Runtime Contracts Conformance Suite (SPEC-001)",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_uan3gclmopgyjjqgy4uvivuhoq",
-      "depth": 2,
-      "file": "specs/CONF-001.md"
-    },
-    {
-      "key": "CONF-002",
-      "entity_id": "ent_gz6ooliusal6hbtnyr7uwbn62m",
-      "type": "conformance",
-      "title": "CONF-002: ProviderQuota, CapabilityDrift \u0026 Sliding Version Policy Conformance Suite (SPEC-002)",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_5nhn5fttvb6kdrc3a7abalz5ym",
-      "depth": 2,
-      "file": "specs/CONF-002.md"
-    },
-    {
-      "key": "CONF-003",
-      "entity_id": "ent_w6q6nvwp7zncnz6kukdakmnuxa",
-      "type": "conformance",
-      "title": "CONF-003: RuntimeProvider Closed JSON CLI Wire Contract Conformance Suite (SPEC-003)",
-      "state": "accepted",
-      "support_state": "supported",
-      "rev_no": 1,
-      "rev_id": "rev_lt4idlta7w4scbom7ydzbfprdq",
-      "depth": 3,
-      "file": "specs/CONF-003.md"
-    }
-  ],
-  "edges": [
-    {
-      "source": "AXIOM-001",
-      "target": "SPEC-001",
-      "kind": "supports"
-    },
-    {
-      "source": "AXIOM-001",
-      "target": "SPEC-002",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-001",
-      "target": "CONF-001",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-001",
-      "target": "REG-001",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-001",
-      "target": "SPEC-003",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-002",
-      "target": "CONF-002",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-002",
-      "target": "REG-001",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-002",
-      "target": "SPEC-003",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-003",
-      "target": "CONF-003",
-      "kind": "supports"
-    },
-    {
-      "source": "SPEC-003",
-      "target": "REG-001",
-      "kind": "supports"
-    }
-  ]
+    "support_edges": 10,
+    "total_nodes": 8
+  }
 }

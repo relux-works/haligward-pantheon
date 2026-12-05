@@ -1,9 +1,9 @@
 # Haligward Pantheon — Specification Snapshot (`.spec/`)
 
-> Generated directly from published Axiloom `knowledge` nodes (`accepted`, `superseded`, `deprecated`, `retired`). Do not hand-edit; refresh via `make spec-sync` or `axiloom spec sync --commit`.
+> Generated directly from published Axiloom `knowledge` nodes (`accepted`, `superseded`, `deprecated`, `retired`). Do not hand-edit; refresh via `axiloom spec sync --commit`.
 
 - **Project:** `Haligward Pantheon` (`proj_tytr4p7oogmkymvrrw4tsq7scy`)
-- **Board Sequence (`board_seq`):** `47`
+- **Board Sequence (`board_seq`):** `55`
 - **Published Nodes:** `8` (`10` epistemic edges)
 - **Artifacts:** [SPEC-COMPILED.md](./SPEC-COMPILED.md) · [spec-graph.json](./spec-graph.json) · `./specs/<KEY>.md`
 
