@@ -213,9 +213,18 @@ func TestLaunchSpecModeExtraArgsAndAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, absent := range []string{`"attachments"`, `"mode"`, `"extra_args"`} {
+	for _, absent := range []string{`"attachments"`, `"mode"`, `"extra_args"`, `"interactive_delivery"`} {
 		if strings.Contains(string(raw), absent) {
 			t.Fatalf("legacy spec unexpectedly serialized %s:\n%s", absent, raw)
+		}
+	}
+	for _, delivery := range []string{launchspec.InteractiveDeliveryAuto, launchspec.InteractiveDeliveryWaitOnly} {
+		dec, err := launchspec.DecodeSpec([]byte(`{"version":"launch-spec/v1","seat":"lead","harness":"antigravity","backend":"native","interactive_delivery":"` + delivery + `"}`))
+		if err != nil {
+			t.Fatalf("DecodeSpec(interactive_delivery=%s): %v", delivery, err)
+		}
+		if dec.InteractiveDelivery != delivery {
+			t.Fatalf("unexpected interactive_delivery: %q", dec.InteractiveDelivery)
 		}
 	}
 
@@ -286,6 +295,9 @@ func TestLaunchSpecModeExtraArgsAndAttachments(t *testing.T) {
 		{"invalid_mode", `{"version":"launch-spec/v1","seat":"s","harness":"codex","mode":"daemon"}`},
 		{"padded_mode", `{"version":"launch-spec/v1","seat":"s","harness":"codex","mode":" interactive "}`},
 		{"extra_args_control", `{"version":"launch-spec/v1","seat":"s","harness":"codex","extra_args":["ok","bad\narg"]}`},
+		{"invalid_interactive_delivery", `{"version":"launch-spec/v1","seat":"s","harness":"codex","interactive_delivery":"invalid"}`},
+		{"padded_interactive_delivery", `{"version":"launch-spec/v1","seat":"s","harness":"codex","interactive_delivery":" wait_only "}`},
+		{"upper_interactive_delivery", `{"version":"launch-spec/v1","seat":"s","harness":"codex","interactive_delivery":"AUTO"}`},
 	}
 	for _, tc := range badCases {
 		if _, err := launchspec.DecodeSpec([]byte(tc.json)); !errors.Is(err, launchspec.ErrInvalidSpec) {

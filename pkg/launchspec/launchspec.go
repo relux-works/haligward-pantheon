@@ -42,6 +42,11 @@ const (
 	// BackendTmux selects the tmux interactive backend explicitly.
 	BackendTmux = "tmux"
 
+	// InteractiveDeliveryAuto lets the session host auto-select interactive notice delivery.
+	InteractiveDeliveryAuto = "auto"
+	// InteractiveDeliveryWaitOnly delivers interactive notices strictly via Tier-1 wait polling.
+	InteractiveDeliveryWaitOnly = "wait_only"
+
 	// SpecFilename is the canonical declarative launch file inside a seat dir.
 	SpecFilename = "launch.json"
 	// RuntimeFilename is the canonical runtime snapshot inside a seat dir.
@@ -101,8 +106,9 @@ type LaunchSpec struct {
 	Backend     string           `json:"backend,omitempty"`
 	Tags        []string         `json:"tags,omitempty"`
 	Mode        string           `json:"mode,omitempty"`
-	ExtraArgs   []string         `json:"extra_args,omitempty"`
-	Attachments []AttachmentSpec `json:"attachments,omitempty"`
+	ExtraArgs           []string         `json:"extra_args,omitempty"`
+	Attachments         []AttachmentSpec `json:"attachments,omitempty"`
+	InteractiveDelivery string           `json:"interactive_delivery,omitempty"`
 }
 
 // RuntimeSnapshot records the mutable runtime state of a seat at seats/<name>/runtime.json.
@@ -250,6 +256,9 @@ func (s LaunchSpec) Validate() error {
 	}
 	if strings.TrimSpace(s.Mode) != s.Mode || (s.Mode != "" && s.Mode != ModeInteractive && s.Mode != ModeHeadless) {
 		return fmt.Errorf("%w: invalid mode %q (want %s or %s)", ErrInvalidSpec, s.Mode, ModeInteractive, ModeHeadless)
+	}
+	if s.InteractiveDelivery != "" && s.InteractiveDelivery != InteractiveDeliveryAuto && s.InteractiveDelivery != InteractiveDeliveryWaitOnly {
+		return fmt.Errorf("%w: invalid interactive_delivery %q (want %s or %s)", ErrInvalidSpec, s.InteractiveDelivery, InteractiveDeliveryAuto, InteractiveDeliveryWaitOnly)
 	}
 	if n.Mode == ModeHeadless && n.Backend != "" {
 		return fmt.Errorf("%w: backend applies only to interactive seats (mode is headless)", ErrInvalidSpec)
