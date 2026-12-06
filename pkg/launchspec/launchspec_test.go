@@ -196,3 +196,100 @@ func TestLaunchSpecCompilesCodexResumeLastOn0174(t *testing.T) {
 		t.Fatalf("refused compile returned argv %v", refused.Argv)
 	}
 }
+
+func TestLaunchSpecModeExtraArgsAndAttachments(t *testing.T) {
+	// 1. Existing 13-field spec without optional fields round-trips without emitting mode/extra_args/attachments.
+	legacy := []byte(`{"version":"launch-spec/v1","seat":"cto","environment":"cto","harness":"antigravity","backend":"native"}`)
+	spec, err := launchspec.DecodeSpec(legacy)
+	if err != nil {
+		t.Fatalf("DecodeSpec(legacy): %v", err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, launchspec.SpecFilename)
+	if err := launchspec.SaveSpec(path, spec); err != nil {
+		t.Fatalf("SaveSpec(legacy): %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, absent := range []string{`"attachments"`, `"mode"`, `"extra_args"`} {
+		if strings.Contains(string(raw), absent) {
+			t.Fatalf("legacy spec unexpectedly serialized %s:\n%s", absent, raw)
+		}
+	}
+
+	// 2. Valid mode, extra_args, and abstract attachment slots decode and round-trip.
+	withAtt := []byte(`{
+		"version": "launch-spec/v1",
+		"seat": "lead",
+		"environment": "lead",
+		"harness": "antigravity",
+		"backend": "native",
+		"mode": "interactive",
+		"extra_args": ["--flag", "value"],
+		"attachments": [
+			{ "slot": "comms" },
+			{ "slot": "board", "required": true },
+			{ "slot": "identity", "params": { "profile_id": "id/owner.lead" } }
+		]
+	}`)
+	loaded, err := launchspec.DecodeSpec(withAtt)
+	if err != nil {
+		t.Fatalf("DecodeSpec(attachments): %v", err)
+	}
+	if loaded.Mode != launchspec.ModeInteractive || len(loaded.ExtraArgs) != 2 || len(loaded.Attachments) != 3 {
+		t.Fatalf("unexpected decoded spec: %+v", loaded)
+	}
+	if loaded.Attachments[0].Required || !loaded.Attachments[1].Required || loaded.Attachments[2].Params["profile_id"] != "id/owner.lead" {
+		t.Fatalf("unexpected attachments: %+v", loaded.Attachments)
+	}
+	// Saved extra_args MUST be compiled into argv before invocation NativeArgs.
+	compiled, err := launchspec.Compile(context.Background(), loaded, nil, launchspec.CompileOptions{
+		Home:       "/managed/lead/antigravity",
+		Env:        writeStubs(t),
+		NativeArgs: []string{"--tail"},
+	})
+	if err != nil {
+		t.Fatalf("Compile(extra_args): %v", err)
+	}
+	if len(compiled.Argv) < 3 || !slices.Equal(compiled.Argv[len(compiled.Argv)-3:], []string{"--flag", "value", "--tail"}) {
+		t.Fatalf("compiled argv missing extra_args + native_args: %v", compiled.Argv)
+	}
+
+	// 3. Negative vectors: invalid slot, duplicate slot, >16 attachments, unknown field,
+	// invalid param key, >16 params, >512B value, control bytes, headless+backend.
+	tooManySlots := make([]string, 0, 17)
+	for i := 0; i < 17; i++ {
+		tooManySlots = append(tooManySlots, `{"slot":"s`+string(rune('a'+i))+`"}`)
+	}
+	tooManyParams := make([]string, 0, 17)
+	for i := 0; i < 17; i++ {
+		tooManyParams = append(tooManyParams, `"p`+string(rune('a'+i))+`":"v"`)
+	}
+	badCases := []struct {
+		name string
+		json string
+	}{
+		{"unknown_attachment_field", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","extra":1}]}`},
+		{"uppercase_slot", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"Comms"}]}`},
+		{"digit_start_slot", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"1comms"}]}`},
+		{"oversized_slot", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"a12345678901234567890123456789012"}]}`},
+		{"duplicate_slot", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms"},{"slot":"comms"}]}`},
+		{"too_many_attachments", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[` + strings.Join(tooManySlots, ",") + `]}`},
+		{"invalid_param_key", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","params":{"BadKey":"v"}}]}`},
+		{"too_many_params", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","params":{` + strings.Join(tooManyParams, ",") + `}}]}`},
+		{"oversized_param_val", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","params":{"k":"` + strings.Repeat("a", 513) + `"}}]}`},
+		{"control_param_val", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","params":{"k":"bad\nval"}}]}`},
+		{"del_param_val", `{"version":"launch-spec/v1","seat":"s","harness":"codex","attachments":[{"slot":"comms","params":{"k":"bad` + "\x7f" + `val"}}]}`},
+		{"headless_with_backend", `{"version":"launch-spec/v1","seat":"s","harness":"codex","mode":"headless","backend":"native"}`},
+		{"invalid_mode", `{"version":"launch-spec/v1","seat":"s","harness":"codex","mode":"daemon"}`},
+		{"padded_mode", `{"version":"launch-spec/v1","seat":"s","harness":"codex","mode":" interactive "}`},
+		{"extra_args_control", `{"version":"launch-spec/v1","seat":"s","harness":"codex","extra_args":["ok","bad\narg"]}`},
+	}
+	for _, tc := range badCases {
+		if _, err := launchspec.DecodeSpec([]byte(tc.json)); !errors.Is(err, launchspec.ErrInvalidSpec) {
+			t.Errorf("case %s: expected ErrInvalidSpec, got %v", tc.name, err)
+		}
+	}
+}

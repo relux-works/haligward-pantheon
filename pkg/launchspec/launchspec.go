@@ -57,24 +57,52 @@ var (
 	ErrInvalidRuntime = errors.New("launchspec: invalid runtime snapshot")
 )
 
-var validSeatPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
+var (
+	validSeatPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
+	validSlotPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+)
+
+const (
+	// ModeInteractive attaches the seat to an interactive backend (default when omitted).
+	ModeInteractive = "interactive"
+	// ModeHeadless runs the seat in headless mode.
+	ModeHeadless = "headless"
+
+	// MaxAttachments bounds the number of declared attachment slots on one seat.
+	MaxAttachments = 16
+	// MaxAttachmentParams bounds the number of param keys per attachment.
+	MaxAttachmentParams = 16
+	// MaxAttachmentParamValueBytes bounds each param string value length.
+	MaxAttachmentParamValueBytes = 512
+)
+
+// AttachmentSpec declares one abstract purpose slot required or desired by a seat
+// under attachment-provider/v1. Product names MUST NOT be hardcoded here.
+type AttachmentSpec struct {
+	Slot     string            `json:"slot"`
+	Required bool              `json:"required,omitempty"`
+	Params   map[string]string `json:"params,omitempty"`
+}
 
 // LaunchSpec is the declarative configuration persisted at seats/<name>/launch.json.
 // Raw shell command strings are intentionally excluded from this schema.
 type LaunchSpec struct {
-	Version     string   `json:"version"`
-	Seat        string   `json:"seat"`
-	Environment string   `json:"environment,omitempty"`
-	Harness     string   `json:"harness"`
-	Model       string   `json:"model,omitempty"`
-	Effort      string   `json:"effort,omitempty"`
-	Permissions string   `json:"permissions,omitempty"`
-	Cwd         string   `json:"cwd,omitempty"`
-	Workspaces  []string `json:"workspaces,omitempty"`
-	Resume      string   `json:"resume,omitempty"`
-	Supervisor  string   `json:"supervisor,omitempty"`
-	Backend     string   `json:"backend,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
+	Version     string           `json:"version"`
+	Seat        string           `json:"seat"`
+	Environment string           `json:"environment,omitempty"`
+	Harness     string           `json:"harness"`
+	Model       string           `json:"model,omitempty"`
+	Effort      string           `json:"effort,omitempty"`
+	Permissions string           `json:"permissions,omitempty"`
+	Cwd         string           `json:"cwd,omitempty"`
+	Workspaces  []string         `json:"workspaces,omitempty"`
+	Resume      string           `json:"resume,omitempty"`
+	Supervisor  string           `json:"supervisor,omitempty"`
+	Backend     string           `json:"backend,omitempty"`
+	Tags        []string         `json:"tags,omitempty"`
+	Mode        string           `json:"mode,omitempty"`
+	ExtraArgs   []string         `json:"extra_args,omitempty"`
+	Attachments []AttachmentSpec `json:"attachments,omitempty"`
 }
 
 // RuntimeSnapshot records the mutable runtime state of a seat at seats/<name>/runtime.json.
@@ -142,6 +170,7 @@ func (s LaunchSpec) Normalize() LaunchSpec {
 	out.Resume = strings.TrimSpace(out.Resume)
 	out.Supervisor = strings.TrimSpace(out.Supervisor)
 	out.Backend = strings.ToLower(strings.TrimSpace(out.Backend))
+	out.Mode = strings.ToLower(strings.TrimSpace(out.Mode))
 	if len(out.Workspaces) > 0 {
 		ws := make([]string, 0, len(out.Workspaces))
 		for _, w := range out.Workspaces {
@@ -219,13 +248,68 @@ func (s LaunchSpec) Validate() error {
 	if n.Backend != "" && n.Backend != BackendNative && n.Backend != BackendTmux {
 		return fmt.Errorf("%w: invalid backend %q (want %s or %s)", ErrInvalidSpec, n.Backend, BackendNative, BackendTmux)
 	}
+	if strings.TrimSpace(s.Mode) != s.Mode || (s.Mode != "" && s.Mode != ModeInteractive && s.Mode != ModeHeadless) {
+		return fmt.Errorf("%w: invalid mode %q (want %s or %s)", ErrInvalidSpec, s.Mode, ModeInteractive, ModeHeadless)
+	}
+	if n.Mode == ModeHeadless && n.Backend != "" {
+		return fmt.Errorf("%w: backend applies only to interactive seats (mode is headless)", ErrInvalidSpec)
+	}
 	if n.Supervisor != "" {
 		if err := ValidateSeatName(n.Supervisor); err != nil {
 			return fmt.Errorf("%w: invalid supervisor %q", ErrInvalidSpec, n.Supervisor)
 		}
 	}
-	if strings.ContainsAny(n.Model, "\r\n\x00") || strings.ContainsAny(n.Effort, "\r\n\x00") || strings.ContainsAny(n.Resume, "\r\n\x00") {
-		return fmt.Errorf("%w: control characters are forbidden in launch spec fields", ErrInvalidSpec)
+	for _, field := range []string{s.Model, s.Effort, s.Resume, s.Cwd, s.Mode} {
+		if hasASCIIControl(field) {
+			return fmt.Errorf("%w: control characters are forbidden in launch spec fields", ErrInvalidSpec)
+		}
+	}
+	for _, list := range [][]string{s.Workspaces, s.Tags, s.ExtraArgs} {
+		for _, item := range list {
+			if hasASCIIControl(item) {
+				return fmt.Errorf("%w: control characters are forbidden in launch spec list fields", ErrInvalidSpec)
+			}
+		}
+	}
+	if err := validateAttachments(s.Attachments); err != nil {
+		return err
+	}
+	return nil
+}
+
+func hasASCIIControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+func validateAttachments(attachments []AttachmentSpec) error {
+	if len(attachments) > MaxAttachments {
+		return fmt.Errorf("%w: at most %d attachments allowed (got %d)", ErrInvalidSpec, MaxAttachments, len(attachments))
+	}
+	seen := make(map[string]struct{}, len(attachments))
+	for _, att := range attachments {
+		if !validSlotPattern.MatchString(att.Slot) {
+			return fmt.Errorf("%w: invalid attachment slot %q", ErrInvalidSpec, att.Slot)
+		}
+		if _, dup := seen[att.Slot]; dup {
+			return fmt.Errorf("%w: duplicate attachment slot %q", ErrInvalidSpec, att.Slot)
+		}
+		seen[att.Slot] = struct{}{}
+		if len(att.Params) > MaxAttachmentParams {
+			return fmt.Errorf("%w: attachment %q exceeds max %d params", ErrInvalidSpec, att.Slot, MaxAttachmentParams)
+		}
+		for k, v := range att.Params {
+			if !validSlotPattern.MatchString(k) {
+				return fmt.Errorf("%w: attachment %q has invalid param key %q", ErrInvalidSpec, att.Slot, k)
+			}
+			if len(v) > MaxAttachmentParamValueBytes || hasASCIIControl(v) {
+				return fmt.Errorf("%w: attachment %q param %q has invalid value", ErrInvalidSpec, att.Slot, k)
+			}
+		}
 	}
 	return nil
 }
@@ -243,10 +327,10 @@ func DecodeSpec(raw []byte) (LaunchSpec, error) {
 	if err := dec.Decode(&extra); err != io.EOF {
 		return LaunchSpec{}, fmt.Errorf("%w: trailing JSON tokens", ErrInvalidSpec)
 	}
-	spec = spec.Normalize()
 	if err := spec.Validate(); err != nil {
 		return LaunchSpec{}, err
 	}
+	spec = spec.Normalize()
 	return spec, nil
 }
 
@@ -400,6 +484,12 @@ func Compile(ctx context.Context, spec LaunchSpec, rt *RuntimeSnapshot, opts Com
 		cwd = strings.TrimSpace(opts.FallbackCwd)
 	}
 	cont, resumeID, _ := ResolveResume(spec, rt)
+	var nativeArgs []string
+	if len(spec.ExtraArgs) > 0 || len(opts.NativeArgs) > 0 {
+		nativeArgs = make([]string, 0, len(spec.ExtraArgs)+len(opts.NativeArgs))
+		nativeArgs = append(nativeArgs, spec.ExtraArgs...)
+		nativeArgs = append(nativeArgs, opts.NativeArgs...)
+	}
 	return interactiverun.Build(ctx, interactiverun.Request{
 		EnvID:          spec.Harness,
 		Home:           opts.Home,
@@ -409,7 +499,7 @@ func Compile(ctx context.Context, spec LaunchSpec, rt *RuntimeSnapshot, opts Com
 		PermissionMode: agentic.PermissionMode(spec.Permissions),
 		Continue:       cont,
 		ResumeID:       resumeID,
-		NativeArgs:     opts.NativeArgs,
+		NativeArgs:     nativeArgs,
 		Context:        opts.Context,
 		Env:            opts.Env,
 		ToolRelease:    opts.ToolRelease,
