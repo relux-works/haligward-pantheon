@@ -305,3 +305,53 @@ func TestLaunchSpecModeExtraArgsAndAttachments(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveResumeContinueAlias(t *testing.T) {
+	rt := &launchspec.RuntimeSnapshot{
+		Seat:               "lead",
+		LastConversationID: "conv-42",
+	}
+	for _, raw := range []string{launchspec.ResumeContinue, "CONTINUE", "  Continue  ", launchspec.ResumeLast} {
+		cont, rid, label := launchspec.ResolveResume(launchspec.LaunchSpec{Resume: raw}, nil)
+		if !cont || rid != "" || label != launchspec.ResumeLast {
+			t.Fatalf("ResolveResume(%q, nil) = (%v, %q, %q), want (true, \"\", %q)", raw, cont, rid, label, launchspec.ResumeLast)
+		}
+		cont, rid, label = launchspec.ResolveResume(launchspec.LaunchSpec{Resume: raw}, rt)
+		if cont || rid != "conv-42" || label != "conv-42" {
+			t.Fatalf("ResolveResume(%q, rt) = (%v, %q, %q), want (false, \"conv-42\", \"conv-42\")", raw, cont, rid, label)
+		}
+	}
+	// Non-alias IDs containing "continue" as a substring MUST stay literal session IDs.
+	cont, rid, label := launchspec.ResolveResume(launchspec.LaunchSpec{Resume: "sess-continue-1"}, nil)
+	if cont || rid != "sess-continue-1" || label != "sess-continue-1" {
+		t.Fatalf("ResolveResume(sess-continue-1, nil) = (%v, %q, %q), want literal ID", cont, rid, label)
+	}
+	// New / empty MUST NOT continue.
+	for _, raw := range []string{"", "new", "NEW"} {
+		cont, rid, label := launchspec.ResolveResume(launchspec.LaunchSpec{Resume: raw}, rt)
+		if cont || rid != "" || label != launchspec.ResumeNew {
+			t.Fatalf("ResolveResume(%q, rt) = (%v, %q, %q), want (false, \"\", %q)", raw, cont, rid, label, launchspec.ResumeNew)
+		}
+	}
+
+	// End-to-end Compile: resume="continue" MUST emit --continue / resume --last, NEVER --resume continue.
+	env := writeStubs(t)
+	agyRes, err := launchspec.Compile(context.Background(), launchspec.LaunchSpec{
+		Seat: "lead", Harness: "antigravity", Resume: launchspec.ResumeContinue,
+	}, nil, launchspec.CompileOptions{Home: "/managed/lead/antigravity", Env: env})
+	if err != nil {
+		t.Fatalf("Compile(antigravity continue): %v", err)
+	}
+	if !slices.Contains(agyRes.Argv, "--continue") || slices.Contains(agyRes.Argv, "--resume") {
+		t.Fatalf("antigravity resume=continue compiled wrong argv: %v", agyRes.Argv)
+	}
+	codexRes, err := launchspec.Compile(context.Background(), launchspec.LaunchSpec{
+		Seat: "lead", Harness: "codex", Resume: "CONTINUE",
+	}, nil, launchspec.CompileOptions{Home: "/managed/lead/codex_cli", Env: env})
+	if err != nil {
+		t.Fatalf("Compile(codex CONTINUE): %v", err)
+	}
+	if len(codexRes.Argv) < 2 || !slices.Equal(codexRes.Argv[len(codexRes.Argv)-2:], []string{"resume", "--last"}) {
+		t.Fatalf("codex resume=CONTINUE compiled wrong argv: %v", codexRes.Argv)
+	}
+}

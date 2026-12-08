@@ -117,6 +117,48 @@ func TestLaunchCompilePositiveAndNegative(t *testing.T) {
 	if code != 2 || !strings.Contains(out.String(), `"invalid_request"`) {
 		t.Fatalf("expected invalid_request on raw_cmd, got code=%d out=%s", code, out.String())
 	}
+
+	// Positive: spec.resume="continue" compiles to --continue (never --resume continue).
+	out.Reset()
+	reqContAlias := fmt.Sprintf(`{
+		"spec": {"version":"launch-spec/v1","seat":"lead-1","harness":"claude","resume":"continue","cwd":"/tmp/work"},
+		"home": "/tmp/managed-home",
+		"env": ["PATH=%s:/usr/bin:/bin"],
+		"tool_release": "2.1.333"
+	}`, binDir)
+	code = run([]string{"launch-compile"}, strings.NewReader(reqContAlias), &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), `"--continue"`) || strings.Contains(out.String(), `"--resume"`) {
+		t.Fatalf("spec.resume=continue failed: code=%d out=%s", code, out.String())
+	}
+
+	// Positive: top-level continue=true overrides spec.resume="new".
+	out.Reset()
+	reqContOverride := fmt.Sprintf(`{
+		"spec": {"version":"launch-spec/v1","seat":"lead-1","harness":"claude","resume":"new","cwd":"/tmp/work"},
+		"continue": true,
+		"home": "/tmp/managed-home",
+		"env": ["PATH=%s:/usr/bin:/bin"],
+		"tool_release": "2.1.333"
+	}`, binDir)
+	code = run([]string{"launch-compile"}, strings.NewReader(reqContOverride), &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), `"--continue"`) || !strings.Contains(out.String(), `resume=last`) {
+		t.Fatalf("top-level continue override failed: code=%d out=%s", code, out.String())
+	}
+
+	// Negative: combining top-level continue=true and resume_id with spec fails closed.
+	out.Reset()
+	reqConflict := fmt.Sprintf(`{
+		"spec": {"version":"launch-spec/v1","seat":"lead-1","harness":"claude","cwd":"/tmp/work"},
+		"continue": true,
+		"resume_id": "conv-1",
+		"home": "/tmp/managed-home",
+		"env": ["PATH=%s:/usr/bin:/bin"],
+		"tool_release": "2.1.333"
+	}`, binDir)
+	code = run([]string{"launch-compile"}, strings.NewReader(reqConflict), &out, &errBuf)
+	if code != 2 || !strings.Contains(out.String(), `"invalid_request"`) {
+		t.Fatalf("expected invalid_request on continue+resume_id conflict, got code=%d out=%s", code, out.String())
+	}
 }
 
 func TestLaunchCompileDoesNotLeakParentEnvSecrets(t *testing.T) {

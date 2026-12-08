@@ -34,6 +34,8 @@ const (
 	// ResumeLast resumes the recorded runtime conversation ID if present,
 	// falling back to harness --continue / resume --last.
 	ResumeLast = "last"
+	// ResumeContinue is an accepted alias for ResumeLast.
+	ResumeContinue = "continue"
 	// ResumeNew starts a fresh session without continuing or resuming.
 	ResumeNew = "new"
 
@@ -92,20 +94,20 @@ type AttachmentSpec struct {
 // LaunchSpec is the declarative configuration persisted at seats/<name>/launch.json.
 // Raw shell command strings are intentionally excluded from this schema.
 type LaunchSpec struct {
-	Version     string           `json:"version"`
-	Seat        string           `json:"seat"`
-	Environment string           `json:"environment,omitempty"`
-	Harness     string           `json:"harness"`
-	Model       string           `json:"model,omitempty"`
-	Effort      string           `json:"effort,omitempty"`
-	Permissions string           `json:"permissions,omitempty"`
-	Cwd         string           `json:"cwd,omitempty"`
-	Workspaces  []string         `json:"workspaces,omitempty"`
-	Resume      string           `json:"resume,omitempty"`
-	Supervisor  string           `json:"supervisor,omitempty"`
-	Backend     string           `json:"backend,omitempty"`
-	Tags        []string         `json:"tags,omitempty"`
-	Mode        string           `json:"mode,omitempty"`
+	Version             string           `json:"version"`
+	Seat                string           `json:"seat"`
+	Environment         string           `json:"environment,omitempty"`
+	Harness             string           `json:"harness"`
+	Model               string           `json:"model,omitempty"`
+	Effort              string           `json:"effort,omitempty"`
+	Permissions         string           `json:"permissions,omitempty"`
+	Cwd                 string           `json:"cwd,omitempty"`
+	Workspaces          []string         `json:"workspaces,omitempty"`
+	Resume              string           `json:"resume,omitempty"`
+	Supervisor          string           `json:"supervisor,omitempty"`
+	Backend             string           `json:"backend,omitempty"`
+	Tags                []string         `json:"tags,omitempty"`
+	Mode                string           `json:"mode,omitempty"`
 	ExtraArgs           []string         `json:"extra_args,omitempty"`
 	Attachments         []AttachmentSpec `json:"attachments,omitempty"`
 	InteractiveDelivery string           `json:"interactive_delivery,omitempty"`
@@ -470,7 +472,7 @@ func ResolveResume(spec LaunchSpec, rt *RuntimeSnapshot) (bool, string, string) 
 	switch {
 	case r == "", strings.EqualFold(r, ResumeNew):
 		return false, "", ResumeNew
-	case strings.EqualFold(r, ResumeLast):
+	case strings.EqualFold(r, ResumeLast), strings.EqualFold(r, ResumeContinue):
 		if rt != nil && strings.TrimSpace(rt.LastConversationID) != "" {
 			id := strings.TrimSpace(rt.LastConversationID)
 			return false, id, id

@@ -519,7 +519,16 @@ func cmdLaunchCompile(args []string, stdin io.Reader, stdout io.Writer) int {
 	var err error
 	banner := ""
 	if req.Spec != nil {
-		res, err = launchspec.Compile(ctx, *req.Spec, req.Runtime, launchspec.CompileOptions{
+		if req.Continue && strings.TrimSpace(req.ResumeID) != "" {
+			return writeError(stdout, "invalid_request", "cannot combine continue and resume_id", 2)
+		}
+		spec := *req.Spec
+		if req.Continue {
+			spec.Resume = launchspec.ResumeLast
+		} else if rid := strings.TrimSpace(req.ResumeID); rid != "" {
+			spec.Resume = rid
+		}
+		res, err = launchspec.Compile(ctx, spec, req.Runtime, launchspec.CompileOptions{
 			Home:        req.Home,
 			FallbackCwd: req.FallbackCwd,
 			Context:     req.Context,
@@ -528,7 +537,7 @@ func cmdLaunchCompile(args []string, stdin io.Reader, stdout io.Writer) int {
 			ToolRelease: req.ToolRelease,
 		})
 		if err == nil {
-			banner = launchspec.FormatBanner(*req.Spec, req.Runtime, req.BannerMode)
+			banner = launchspec.FormatBanner(spec, req.Runtime, req.BannerMode)
 		}
 	} else {
 		res, err = interactiverun.Build(ctx, interactiverun.Request{
