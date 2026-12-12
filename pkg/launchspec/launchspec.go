@@ -501,12 +501,16 @@ func Compile(ctx context.Context, spec LaunchSpec, rt *RuntimeSnapshot, opts Com
 		nativeArgs = append(nativeArgs, spec.ExtraArgs...)
 		nativeArgs = append(nativeArgs, opts.NativeArgs...)
 	}
+	effort := spec.Effort
+	if strings.EqualFold(strings.TrimSpace(spec.Effort), "none") {
+		effort = ""
+	}
 	return interactiverun.Build(ctx, interactiverun.Request{
 		EnvID:          spec.Harness,
 		Home:           opts.Home,
 		WorkDir:        cwd,
 		Model:          spec.Model,
-		Effort:         spec.Effort,
+		Effort:         effort,
 		PermissionMode: agentic.PermissionMode(spec.Permissions),
 		Continue:       cont,
 		ResumeID:       resumeID,

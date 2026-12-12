@@ -1,6 +1,6 @@
-// Typed refusals for the Curator-catalog local runtime source.
+// Typed refusals for the local runtime catalog.
 //
-// The launch path reads ~/.curator/runtimes.toml plus ~/.curator/engines.toml
+// The launch path reads ~/.haligward/runtimes.toml plus ~/.haligward/engines.toml
 // as its source of local runtime/model rows and engine pointers, with the
 // legacy ~/.agents/.configs/local-models.toml as an explicit fallback. Every
 // failure of that resolution is one of the six schema kinds in
@@ -73,6 +73,10 @@ func (e *Refusal) Error() string {
 	}
 	if e.Subject != "" {
 		message += " for " + e.Subject
+	}
+	if e.Kind == RefusalConflicting && e.Subject == "legacy_curator_config_present" {
+		file := filepath.Base(e.File)
+		message += ". Move ~/.curator/" + file + " to ~/.haligward/" + file + " and remove the legacy file."
 	}
 	return message
 }

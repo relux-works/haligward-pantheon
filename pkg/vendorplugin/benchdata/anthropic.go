@@ -261,19 +261,20 @@ func anthropicEffortNone() EffortDeclaration {
 // refused as ErrModelNotDrivenBySystem rather than guessed at. Re-verify the
 // membership against the installed catalog bytes before changing it.
 var anthropicModels = []Model{
+	// BEGIN GENERATED UNMEASURED
 	{
 		ID:          "claude-fable-5-2",
 		Description: "Explicit-only Claude model with confirmed availability; capability has not been measured or ranked",
 		Unmeasured: &UnmeasuredClaim{
 			Kind: "unmeasured", AsOf: "2026-11-10",
-			Source:      "Curator orchestrator probe on ivmbp, 2026-11-10 approximately 00:05Z",
+			Source:      "Curator orchestrator probe, 2026-11-10 approximately 00:05Z",
 			Observation: "`claude -p --model claude-fable-5-2 \"reply ok\"` returned ok, exit 0; availability only, no capability measurement",
 		},
-		Lifecycle: LifecycleCurrent,
-		// Declared vocabulary mirrors 5.1; it implies no capability equality.
-		Effort:  anthropicEffortRequired("high", []string{"low", "medium", "high", "xhigh", "max"}),
-		Systems: []string{"claude-code"},
+		Lifecycle: "current",
+		Effort:    EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "high"},
+		Systems:   []string{"claude-code"},
 	},
+	// END GENERATED UNMEASURED
 	{
 		ID:          "claude-opus-5-5",
 		Description: "The strongest Claude for complex engineering and long agentic runs: multi-file changes, design work and reviews that need the most judgement",

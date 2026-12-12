@@ -21,7 +21,7 @@ func TestLoadAtCatalogPathSurvivesSymlinkRetarget(t *testing.T) {
 				t.Fatal(err)
 			}
 			originalHome, decoyHome := filepath.Join(root, "original home"), filepath.Join(root, "decoy home")
-			original, decoy := filepath.Join(originalHome, ".curator"), filepath.Join(decoyHome, ".curator")
+			original, decoy := filepath.Join(originalHome, ".haligward"), filepath.Join(decoyHome, ".haligward")
 			const originalID = "gguf-sha256:1111111111111111111111111111111111111111111111111111111111111111"
 			const decoyID = "gguf-sha256:2222222222222222222222222222222222222222222222222222222222222222"
 			originalBody := curatorEnginesMLX + "weights = { id = " + quoteForTOML(originalID) + " }\n"
@@ -42,7 +42,7 @@ func TestLoadAtCatalogPathSurvivesSymlinkRetarget(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Chdir(home)
-				loadDir = ".curator"
+				loadDir = ".haligward"
 			case "directory-link":
 				link, retarget = filepath.Join(root, "selected catalog"), decoy
 				loadDir = link

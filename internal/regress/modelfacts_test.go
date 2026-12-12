@@ -48,14 +48,10 @@ const boardModelCount = 45
 // vendor package holds each of these to its own evidence rule — see
 // pkg/vendorplugin/declaredhere_test.go.
 var declaredHereRows = []vendorplugin.ModelID{
-	"claude-fable-5-2", // availability-only, explicit selection; never ranked
-	"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low",
 	"gemini-4-argon-high", "gemini-4-argon-medium", "gemini-4-argon-low",
 	"gemini-4-argon", "argon",
 	"gpt-6-astra", "astra",
 	"gpt-6-sol", "sol", "gpt-6.1-sol",
-	// Current Codex CLI cache rows: available in this binary, absent from the board table, and unranked.
-	"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-reserve", "codex-auto-review",
 	"gpt-6-luna", "luna",
 	"claude-opus-5-5", "opus",
 	"claude-sonnet-5-5", "sonnet",
@@ -98,17 +94,17 @@ func TestEveryModelRowThisBinaryCarriesIsWholeAndAccountedFor(t *testing.T) {
 	if len(fromUnresolved) == 0 {
 		t.Fatal("no vendor-unresolved runtime carries a model row, so the second home is untested; muse's two rows have no vendor plugin and are exactly what a vendors-only check would miss")
 	}
-	if total := len(fromVendors) + len(fromUnresolved); total != boardModelCount+len(declaredHereRows)-len(retiredHereRows) {
-		t.Errorf("this binary carries %d model rows (%d from vendor plugins, %d from vendor-unresolved runtimes) and the board table has %d plus %d rows declared ahead of it (%v) minus %d retired here (%v); a changed count is a divergence between two repositories and has to be argued",
-			total, len(fromVendors), len(fromUnresolved), boardModelCount, len(declaredHereRows), declaredHereRows, len(retiredHereRows), retiredHereRows)
-	}
-
-	// Named, not merely counted: an allowance of n rows that never says WHICH
-	// rows would absorb any future extra, which is the failure the constant
-	// above exists to prevent in the first place.
+	// Every row is validated below. Only ranked rows belong to the frozen
+	// board projection. Vendor parity tests pin the availability catalog.
+	all := append(fromVendors, fromUnresolved...)
 	carried := map[vendorplugin.ModelID]bool{}
-	for _, model := range append(append([]vendorplugin.Model(nil), fromVendors...), fromUnresolved...) {
-		carried[model.ID] = true
+	for _, model := range all {
+		if model.Rank != nil {
+			carried[model.ID] = true
+		}
+	}
+	if want := boardModelCount + len(declaredHereRows) - len(retiredHereRows); len(carried) != want || want != 67 {
+		t.Errorf("binary carries %d ranked models, board projection accounts for %d, want 67", len(carried), want)
 	}
 	for _, id := range declaredHereRows {
 		if !carried[id] {
@@ -117,7 +113,7 @@ func TestEveryModelRowThisBinaryCarriesIsWholeAndAccountedFor(t *testing.T) {
 	}
 
 	seen := make([]vendorplugin.ModelID, 0, boardModelCount)
-	for _, model := range append(append([]vendorplugin.Model(nil), fromVendors...), fromUnresolved...) {
+	for _, model := range all {
 		if err := model.Validate(); err != nil {
 			t.Errorf("a row this binary carries is not a usable declaration: %v", err)
 		}
@@ -144,7 +140,7 @@ func TestTheSourceTiesAreStillVisibleInTheCarriedRows(t *testing.T) {
 
 	scoreOf := func(id vendorplugin.ModelID) (int, bool) {
 		for _, model := range all {
-			if model.ID == id {
+			if model.ID == id && model.Rank != nil {
 				return model.Rank.Score, true
 			}
 		}

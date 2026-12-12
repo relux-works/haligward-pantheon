@@ -6,10 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/relux-works/haligward-pantheon/internal/unmeasured"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 
@@ -692,74 +694,126 @@ func TestEveryFrozenRuntimeBuildsThroughTheOneLaunchEntryPoint(t *testing.T) {
 	}
 }
 
-// TestRuntimeModelsScopeToTheHarnessThatDrivesThem is the gate that keeps two
-// runtimes over ONE vendor apart.
-//
-// alibaba and google each own rows reachable through two different harnesses.
-// Indexing a vendor's whole list per runtime would give the qwen runtime a row
-// only the codex harness can drive, and the gemini runtime the antigravity
-// ones — admitted pairs no launch could ever make, in a set that still looks
-// perfectly well-formed. The counts are stated here rather than derived so a
-// leak has a number to fail against.
+// Pin ranked membership by system, including the secondary native-Pi
+// bindings. Availability rows are checked against the independent catalog.
 func TestRuntimeModelsScopeToTheHarnessThatDrivesThem(t *testing.T) {
-	registry := isolatedRegistry(t, nil)
-	if err := registry.DeclareRuntime(qwenCodexDeclaration()); err != nil {
-		t.Fatalf("declaring the cross-runtime: %v", err)
+	checkHarnessMembership(t, compiledVendors(t), availabilityRows(t))
+}
+
+func checkHarnessMembership(t *testing.T, vendors vendorModels, catalog []unmeasured.Row) {
+	t.Helper()
+	if err := checkAvailability(catalog, vendors); err != nil {
+		t.Fatal(err)
+	}
+	registry := vendorplugin.NewRegistry(agentic.Default)
+	if err := vendorplugin.SeedFrozenRuntimes(registry); err != nil {
+		t.Fatal(err)
+	}
+	for id, models := range vendors {
+		plugin, _ := vendorplugin.Default.Lookup(id)
+		if err := registry.Register(relistVendor{inner: plugin, rows: models}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, declaration := range []vendorplugin.RuntimeDeclaration{qwenCodexDeclaration()} {
+		if err := registry.DeclareRuntime(declaration); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	tests := []struct {
 		runtime vendorplugin.RuntimeID
 		system  agentic.SystemID
-		count   int
-		holds   vendorplugin.ModelID
-		excedes vendorplugin.ModelID
+		ranked  string
 	}{
-		{runtime: "qwen", system: "qwen-code", count: 5, holds: "qwen3.7-plus", excedes: "qwen3.7-plus-via-codex"},
-		{runtime: "qwen-codex", system: "codex", count: 1, holds: "qwen3.7-plus-via-codex", excedes: "qwen3.7-plus"},
-		{runtime: "gemini", system: "gemini-cli", count: 7, holds: "gemini-2.5-pro", excedes: "gemini-3.6-flash-high"},
-		// 18: the existing Flash and Argon rows plus four Neon effort ids declared
-		// here (declaredhere_test.go).
-		{runtime: "agy", system: "antigravity", count: 18, holds: "gemini-4-neon-xhigh", excedes: "gemini-2.5-pro"},
-		// 14, not the source table's 12: gpt-6-astra and its `astra` alias are
-		// both declared ahead of the board's registry and are both real openai
-		// rows the codex harness drives. An alias is INDEXED like any other
-		// row — it is admitted, ranked and displayed under its own spelling,
-		// and only the launch resolves it — so it counts here.
-		// See declaredhere_test.go. 18 since gpt-6-sol, gpt-6-luna and their
-		// `sol` / `luna` aliases were declared the same way; 19 with gpt-6.1-sol,
-		// and 25 after six unmeasured rows from the current CLI model cache (including gpt-6.3-astra).
-		{runtime: "codex", system: "codex", count: 25, holds: "gpt-6-astra", excedes: "qwen3.7-plus-via-codex"},
-		// 16 with explicit-only Fable 5.2 (2026-11-10); previously 15, not the source table's 9: claude-opus-5-5 / `opus`,
-		// claude-sonnet-5-5 / `sonnet` and claude-haiku-5-5 / `haiku` are declared
-		// ahead of the board's registry.
-		{runtime: "claude", system: "claude-code", count: 16, holds: "claude-opus-5", excedes: "gpt-5.6-sol"},
+		{"qwen", "qwen-code",
+			`qwen3.6-flash qwen3.6-plus qwen3.7-max qwen3.7-plus
+			qwen3.8-max-preview`},
+		{"qwen-codex", "codex",
+			`qwen3.7-plus-via-codex`},
+		{"agy", "antigravity",
+			`argon gemini-3.5-flash-high gemini-3.5-flash-low gemini-3.5-flash-medium
+			gemini-3.6-flash-high gemini-3.6-flash-low gemini-3.6-flash-medium gemini-3.7-flash-high
+			gemini-3.8-flash-high gemini-4-argon gemini-4-argon-high gemini-4-argon-low
+			gemini-4-argon-medium gemini-flash`},
+		{"gemini", "gemini-cli",
+			`gemini-2.5-pro gemini-3-flash-preview gemini-3.1-flash-lite gemini-3.1-pro-preview
+			gemini-3.5-flash gemma-4-26b-a4b-it gemma-4-31b-it`},
+		{"pi-google", "pi-native",
+			`gemini-2.5-pro gemini-3-flash-preview gemini-3.1-flash-lite gemini-3.1-pro-preview
+			gemini-3.5-flash gemma-4-26b-a4b-it gemma-4-31b-it`},
+		{"codex", "codex",
+			`astra gpt-5.1-codex-max gpt-5.1-codex-mini gpt-5.2
+			gpt-5.2-codex gpt-5.3-codex gpt-5.3-codex-spark gpt-5.4
+			gpt-5.4-mini gpt-5.5 gpt-5.6-luna gpt-5.6-sol
+			gpt-5.6-terra gpt-6-astra gpt-6-luna gpt-6-sol
+			gpt-6.1-sol luna sol`},
+		{"pi-openai", "pi-native",
+			`gpt-5.2 gpt-5.3-codex gpt-5.3-codex-spark gpt-5.4
+			gpt-5.4-mini gpt-5.5 gpt-5.6-luna gpt-5.6-sol
+			gpt-5.6-terra`},
+		{"claude", "claude-code",
+			`claude-fable-5 claude-fable-5-1 claude-haiku-4-5 claude-haiku-4-5-20251001
+			claude-haiku-5-5 claude-opus-4-6 claude-opus-4-8 claude-opus-5
+			claude-opus-5-5 claude-sonnet-4-6 claude-sonnet-5 claude-sonnet-5-5
+			haiku opus sonnet`},
+		{"pi-anthropic", "pi-native",
+			`claude-fable-5 claude-haiku-4-5 claude-haiku-4-5-20251001 claude-opus-4-6
+			claude-opus-4-8 claude-opus-5 claude-sonnet-4-6 claude-sonnet-5`},
+		{"muse", "muse",
+			`muse-spark muse-spark-1.2-contributor muse-spark-1.3-contributor muse-wonder
+			muse-wonder-1.0-contributor muse-wonder-full-1.0-contributor`},
 	}
+	rankedIDs := map[vendorplugin.ModelID]bool{}
 	for _, tt := range tests {
-		t.Run(string(tt.runtime), func(t *testing.T) {
+		decl, ok := registry.RuntimeDeclarationOf(tt.runtime)
+		if !ok || decl.System != tt.system {
+			t.Fatalf("runtime %s: expected system %s", tt.runtime, tt.system)
+		}
+		models := map[vendorplugin.ModelID]vendorplugin.Model{}
+		if decl.VendorResolved() {
 			resolved, err := registry.ResolveRuntime(tt.runtime)
 			if err != nil {
-				t.Fatalf("resolving %s: %v", tt.runtime, err)
+				t.Fatal(err)
 			}
-			if resolved.SystemID != tt.system {
-				t.Fatalf("runtime %s runs on %q, not %q", tt.runtime, resolved.SystemID, tt.system)
-			}
-			models := vendorplugin.RuntimeModels(resolved)
-			if len(models) != tt.count {
-				ids := make([]string, 0, len(models))
-				for id := range models {
-					ids = append(ids, string(id))
+			models = vendorplugin.RuntimeModels(resolved)
+			for _, model := range vendors[decl.Vendor] {
+				_, indexed := models[model.ID]
+				if indexed != slices.Contains(model.Systems, tt.system) {
+					t.Errorf("%s: incorrect membership for %s with systems %v", tt.runtime, model.ID, model.Systems)
 				}
-				sort.Strings(ids)
-				t.Fatalf("runtime %s indexes %d models and its harness drives %d: %v", tt.runtime, len(models), tt.count, ids)
 			}
-			if _, held := models[tt.holds]; !held {
-				t.Errorf("runtime %s does not index %q, which declares its harness", tt.runtime, tt.holds)
+		} else {
+			for _, model := range decl.Models {
+				models[model.ID] = model
 			}
-			if _, leaked := models[tt.excedes]; leaked {
-				t.Errorf("runtime %s indexes %q, which does not declare the %s harness; an admitted pair no launch could make is still an admitted pair",
-					tt.runtime, tt.excedes, tt.system)
+		}
+		var ranked, available, wantAvailable []string
+		for id, model := range models {
+			if !slices.Contains(model.Systems, tt.system) {
+				t.Errorf("%s leaked %s", tt.runtime, id)
 			}
-		})
+			if model.Rank != nil {
+				rankedIDs[id] = true
+				ranked = append(ranked, string(id))
+			} else {
+				available = append(available, string(id))
+			}
+		}
+		for _, row := range catalog {
+			if row.Vendor == string(decl.Vendor) && slices.Contains(row.Systems, string(tt.system)) {
+				wantAvailable = append(wantAvailable, row.ID)
+			}
+		}
+		sort.Strings(ranked)
+		sort.Strings(available)
+		sort.Strings(wantAvailable)
+		if !slices.Equal(ranked, strings.Fields(tt.ranked)) || !slices.Equal(available, wantAvailable) {
+			t.Errorf("%s: ranked %v, want %v, unmeasured %v, want %v", tt.runtime, ranked, strings.Fields(tt.ranked), available, wantAvailable)
+		}
+	}
+	if len(rankedIDs) != 67 {
+		t.Errorf("covered %d distinct ranked rows, want 67", len(rankedIDs))
 	}
 }
 

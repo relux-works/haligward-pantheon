@@ -3,6 +3,7 @@ package interactiverun_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/interactiverun"
+	"github.com/relux-works/haligward-pantheon/pkg/runtimecatalog"
 	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
@@ -353,23 +355,25 @@ func TestBuildInteractiveRunRefusals(t *testing.T) {
 		}
 		// Operator catalog.toml effort extension on an existing model is honored.
 		opHome := t.TempDir()
-		curatorDir := filepath.Join(opHome, ".curator")
-		if err := os.MkdirAll(curatorDir, 0o700); err != nil {
+		operatorDir := filepath.Join(opHome, ".haligward")
+		if err := os.MkdirAll(operatorDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		catalogTOML := "schema_version = 1\n\n[vendors.openai.models.\"gpt-6-astra\"]\neffort = { accepts = [\"minimal\"] }\n"
-		if err := os.WriteFile(filepath.Join(curatorDir, "catalog.toml"), []byte(catalogTOML), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(operatorDir, "catalog.toml"), []byte(catalogTOML), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		opEnv := []string{"HOME=" + opHome, "PATH=" + binDir}
-		if res, err := interactiverun.Build(ctx, interactiverun.Request{
-			EnvID:   "codex_cli",
-			WorkDir: "/work/repo",
-			Model:   "gpt-6-astra",
-			Effort:  "minimal",
-			Env:     opEnv,
-		}); err != nil || !slices.Equal(res.Argv, []string{"-m", "gpt-6-astra", "-c", `model_reasoning_effort="minimal"`}) {
-			t.Fatalf("operator catalog effort extension failed: res=%+v err=%v", res, err)
+		for _, model := range []string{"gpt-6-astra", "astra"} {
+			if res, err := interactiverun.Build(ctx, interactiverun.Request{
+				EnvID:   "codex_cli",
+				WorkDir: "/work/repo",
+				Model:   model,
+				Effort:  "minimal",
+				Env:     opEnv,
+			}); err != nil || !slices.Equal(res.Argv, []string{"-m", "gpt-6-astra", "-c", `model_reasoning_effort="minimal"`}) {
+				t.Fatalf("operator catalog effort extension failed: res=%+v err=%v", res, err)
+			}
 		}
 		if res, err := interactiverun.Build(ctx, interactiverun.Request{
 			EnvID:   "codex_cli",
@@ -379,6 +383,18 @@ func TestBuildInteractiveRunRefusals(t *testing.T) {
 			Env:     opEnv,
 		}); !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) || len(res.Argv) != 0 {
 			t.Fatalf("operator catalog should still refuse undeclared effort: res=%+v err=%v", res, err)
+		}
+		legacy := filepath.Join(opHome, ".curator")
+		if err := os.Mkdir(legacy, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(legacy, "catalog.toml"), []byte(catalogTOML), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := interactiverun.Build(ctx, interactiverun.Request{EnvID: "codex", Model: "astra", Effort: "minimal", Env: opEnv})
+		var refusal *runtimecatalog.Refusal
+		if !errors.As(err, &refusal) || refusal.Subject != "legacy_curator_catalog_present" {
+			t.Fatalf("legacy conflict with valid catalog: %v", err)
 		}
 		// Operator-declared future model not yet in compiled catalog still passes through.
 		if res, err := interactiverun.Build(ctx, interactiverun.Request{
@@ -391,4 +407,107 @@ func TestBuildInteractiveRunRefusals(t *testing.T) {
 			t.Fatalf("future model passthrough failed: res=%+v err=%v", res, err)
 		}
 	})
+}
+
+func TestBuildClaudeCatalogWindow(t *testing.T) {
+	const key = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+	for _, window := range []int{0, 99_999, 100_000, 1_000_000, 1_000_001} {
+		t.Run(fmt.Sprint(window), func(t *testing.T) {
+			bin, _ := writeStubBinaries(t)
+			home := t.TempDir()
+			dir := filepath.Join(home, ".haligward")
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			body := `schema_version = 1
+[vendors.anthropic.models."test-claude"]
+systems = ["claude-code"]
+aliases = ["test-short"]
+effort = {support = "none"}
+`
+			if window != 0 {
+				body += fmt.Sprintf("context_window = %d\n", window)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			result, err := interactiverun.Build(t.Context(), interactiverun.Request{
+				EnvID: "claude", Model: "test-short", Env: []string{"PATH=" + bin, "HOME=" + home},
+			})
+			if window == 99_999 || window == 1_000_001 {
+				if !errors.Is(err, runtimecatalog.ErrMalformed) || result.Env != nil {
+					t.Fatalf("invalid window: %+v, %v", result, err)
+				}
+				return
+			}
+			if err != nil || len(result.Argv) < 2 || !slices.Equal(result.Argv[:2], []string{"--model", "test-claude"}) {
+				t.Fatalf("Claude alias: %v, %v", result.Argv, err)
+			}
+			var values []string
+			for _, entry := range result.Env {
+				if value, ok := strings.CutPrefix(entry, key+"="); ok {
+					values = append(values, value)
+				}
+			}
+			if window == 0 {
+				if _, set := result.EnvOverlay[key]; set || len(values) != 0 {
+					t.Fatalf("omitted window set %v", values)
+				}
+			} else if !slices.Equal(values, []string{fmt.Sprint(window)}) || result.EnvOverlay[key] != fmt.Sprint(window) {
+				t.Fatalf("window %v, overlay %v", values, result.EnvOverlay)
+			}
+		})
+	}
+}
+
+func TestBuildPinnedNativeAgyNeverExecutes(t *testing.T) {
+	bin := t.TempDir()
+	marker := filepath.Join(bin, "executed")
+	exe := filepath.Join(bin, "agy")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n: > \"$MARKER\"\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	req := interactiverun.Request{EnvID: "agy", ToolRelease: "1.5.16",
+		Env: []string{"PATH=" + t.TempDir(), "PATH=" + bin, "MARKER=" + marker}}
+	res, err := interactiverun.Build(t.Context(), req)
+	if err != nil || res.Binary != exe || res.ToolRelease != req.ToolRelease {
+		t.Fatalf("pinned launch: %+v, %v", res, err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("pinned native launch ran agy: %v", err)
+	}
+	if err := os.Chmod(exe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := interactiverun.Build(t.Context(), req); !errors.Is(err, agentic.ErrToolReleaseUndetected) {
+		t.Fatalf("non-executable binary: %v", err)
+	}
+}
+
+func TestBuildAgyStillProbesUnpinnedAndYolo(t *testing.T) {
+	for _, tc := range []struct {
+		name, release string
+		permission    agentic.PermissionMode
+	}{
+		{"unpinned-native", "", agentic.PermissionModeNative},
+		{"pinned-yolo", "1.5.16", agentic.PermissionModeYolo},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			marker := filepath.Join(dir, "probe")
+			if err := os.WriteFile(filepath.Join(dir, "agy"), []byte("#!/bin/sh\necho \"$1\" > \"$MARKER\"\nexit 1\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			_, err := interactiverun.Build(t.Context(), interactiverun.Request{
+				EnvID: "agy", ToolRelease: tc.release, PermissionMode: tc.permission,
+				Env: []string{"PATH=" + dir, "MARKER=" + marker},
+			})
+			if !errors.Is(err, agentic.ErrToolReleaseUndetected) {
+				t.Fatalf("expected version probe failure, got %v", err)
+			}
+			if data, err := os.ReadFile(marker); err != nil || string(data) != "--version\n" {
+				t.Fatalf("version probe marker = %q, %v", data, err)
+			}
+		})
+	}
 }

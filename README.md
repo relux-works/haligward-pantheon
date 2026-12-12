@@ -2,16 +2,14 @@
 
 Module: `github.com/relux-works/haligward-pantheon`.
 
-Haligward Pantheon is the unified agent runtime harness and vendor module for
-Haligward and Haligward Sanctuary. Every agentic system is a 3-facet runtime
+Haligward Pantheon is a standalone agent runtime harness and vendor module. Every agentic system is a 3-facet runtime
 plugin — **`ManagedHome`** (the harness home and its configuration surfaces),
 **`Launch`** (argv, environment and permission mapping for one turn) and
 **`SessionDriver`** (driving a live session, `pkg/sessiondriver`) — behind one
 plugin registry, next to the model-vendor plugins.
 
-It ships as a Go module plus one CLI — **`agents-management`** — and a skill
-for spawning and managing heterogeneous agentic systems and the model vendors
-behind them.
+It ships as a Go module with the `haligward-pantheon` JSON provider CLI,
+the `agents-management` inspection tool and a skill for managing agentic systems.
 
 Start at [SKILL.md](SKILL.md) if you are an agent wiring this in;
 [docs/architecture.md](docs/architecture.md) for the plugin contract,
@@ -1935,18 +1933,45 @@ form carries the broker provenance — which source was checked, and that nothin
 established a vendor — because "unresolved" is only honest when the search
 behind it is visible.
 
+### Model catalog and onboarding
+
+Run `haligward-pantheon capabilities` to inspect `model_catalog`. It lists
+the compiled vendors, models, effort order and runtime declarations, including
+the models owned directly by Muse. This read-only operation skips operator
+files and target probes.
+
+Add a model, alias or effort word in `~/.haligward/catalog.toml` using the
+[operator file schema](docs/operator-file-schema-v1.md). Launch compilation
+uses the last `HOME` in the supplied environment and validates the whole
+catalog, even for default launches. The file must be a regular file of at
+most 1 MiB. A new model can set `context_window` from 1 to 100,000,000
+tokens. Claude Code accepts 100,000 to 1,000,000 inclusive and exports it as
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`. Other harnesses treat it as metadata.
+Compiled models accept effort vocabulary extensions only.
+
+**Migration** — Move `~/.curator/catalog.toml` to `~/.haligward/catalog.toml`.
+Move `runtimes.toml` and `engines.toml` the same way. Reconcile any existing
+destinations and remove the old entries. A remaining catalog blocks launch
+compilation with `legacy_curator_catalog_present`. Local discovery refuses
+either legacy runtime or engine file with `legacy_curator_config_present`.
+
+To ship an availability-only model, add its declaration and provenance to
+[`unmeasured_models.json`](pkg/vendorplugin/benchdata/unmeasured_models.json)
+and run `go run ./tools/gen-unmeasured` from the module root. The generator
+updates the existing vendor binding files. These rows require explicit
+selection and contribute no capability score or benchmark observation.
+
 ### Local runtime configuration sources
 
-Local runtime and model rows come from the machine-local Curator catalog, with
-the legacy file as an explicit fallback. The row shape below is shared by both
-sources. File locations and ownership:
+Local runtime and model rows come from the machine-local operator catalog.
+The following files define runtime bindings and the legacy fallback.
 
-- `~/.curator/runtimes.toml` — the runtime catalog: runtime IDs, agentic
+- `~/.haligward/runtimes.toml` — the runtime catalog: runtime IDs, agentic
   systems, model rows, effort axes, engine references, and
   `pointer.curator_engines_project` / `pointer.curator_engines_profile` /
   `pointer.pi_model_identity`. Operator-populated; the schema is owned by this
   module, see `docs/operator-file-schema-v1.md`.
-- `~/.curator/engines.toml` — the engine catalog: one `[engines.<name>]`
+- `~/.haligward/engines.toml` — the engine catalog: one `[engines.<name>]`
   entry per engine with its `engine` kind and optional `weights.id`. Owned by
   `curator-engines`; this module only looks entries up to validate references
   and never writes the file. Its optional top-level `schema_version` must be

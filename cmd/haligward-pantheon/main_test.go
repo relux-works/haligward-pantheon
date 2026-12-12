@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 func TestCapabilitiesPositiveAndNegative(t *testing.T) {
@@ -348,5 +351,163 @@ func TestDriverNDJSONClaudeAndNegative(t *testing.T) {
 	code = run([]string{"driver", "--driver", "no-such-driver"}, strings.NewReader(""), &out, &errBuf)
 	if code == 0 || !strings.Contains(out.String(), `"unknown_driver"`) {
 		t.Fatalf("expected unknown_driver error, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestCapabilitiesModelCatalog(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", home)
+	if err := os.MkdirAll(filepath.Join(home, ".curator", "catalog.toml"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var out, again, stderr bytes.Buffer
+	for _, dst := range []*bytes.Buffer{&out, &again} {
+		if code := run([]string{"capabilities"}, strings.NewReader(""), dst, &stderr); code != 0 {
+			t.Fatalf("capabilities exit %d: %s", code, dst)
+		}
+	}
+	if !bytes.Equal(out.Bytes(), again.Bytes()) {
+		t.Fatal("capabilities output changed between reads")
+	}
+	type model struct {
+		Vendor        string   `json:"vendor"`
+		ID            string   `json:"id"`
+		AliasOf       *string  `json:"alias_of"`
+		Systems       []string `json:"systems"`
+		EffortSupport string   `json:"effort_support"`
+		Vocabulary    []string `json:"vocabulary"`
+		ContextWindow *int     `json:"context_window"`
+	}
+	var resp struct {
+		Catalog struct {
+			SchemaVersion int                     `json:"schema_version"`
+			EffortOrder   []string                `json:"effort_order"`
+			Vendors       []vendorplugin.VendorID `json:"vendors"`
+			Compiled      []model                 `json:"compiled_models"`
+			Runtimes      []struct {
+				ID     string  `json:"id"`
+				System string  `json:"system"`
+				Vendor *string `json:"vendor"`
+				Models []model `json:"models"`
+			} `json:"runtime_declarations"`
+		} `json:"model_catalog"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	c := resp.Catalog
+	if c.SchemaVersion != 1 || !slices.Equal(c.EffortOrder, vendorplugin.EffortOrder()) ||
+		!slices.Equal(c.Vendors, vendorplugin.Default.VendorIDs()) || !slices.IsSorted(c.Vendors) {
+		t.Fatalf("catalog header: version %d, effort %v, vendors %v", c.SchemaVersion, c.EffortOrder, c.Vendors)
+	}
+	var count int
+	for _, id := range c.Vendors {
+		v, _ := vendorplugin.Default.Lookup(id)
+		count += len(v.Models())
+	}
+	if len(c.Compiled) != count || len(c.Runtimes) != len(vendorplugin.Default.RuntimeDeclarations()) {
+		t.Fatalf("catalog model/runtime counts %d/%d", len(c.Compiled), len(c.Runtimes))
+	}
+	var prior string
+	var foundKimi, foundMuse bool
+	for _, m := range c.Compiled {
+		key := m.Vendor + "\x00" + m.ID
+		if key <= prior || m.Vendor == "" || m.ID == "" || m.AliasOf == nil || len(m.Systems) == 0 ||
+			m.Vocabulary == nil || m.ContextWindow == nil || (m.EffortSupport != "required" && m.EffortSupport != "none") {
+			t.Fatalf("bad or unsorted compiled row %+v", m)
+		}
+		prior = key
+		if m.Vendor == "moonshot" && m.ID == "kimi-code/k3-256k" {
+			foundKimi = m.EffortSupport == "none" && len(m.Vocabulary) == 0
+		}
+	}
+	prior = ""
+	for _, rt := range c.Runtimes {
+		if rt.ID <= prior || rt.System == "" || rt.Vendor == nil || rt.Models == nil {
+			t.Fatalf("bad or unsorted runtime %+v", rt)
+		}
+		prior = rt.ID
+		for _, m := range rt.Models {
+			if rt.ID == "muse" && rt.System == "muse" && *rt.Vendor == "" && m.ID == "muse-wonder" {
+				foundMuse = m.AliasOf != nil && *m.AliasOf == "muse-wonder-1.0-contributor" &&
+					m.ContextWindow != nil && *m.ContextWindow == 1_007_997 && m.EffortSupport == "required" &&
+					slices.Contains(m.Vocabulary, "max") && slices.Equal(m.Systems, []string{"muse"})
+			}
+		}
+	}
+	if !foundKimi || !foundMuse {
+		t.Fatalf("expected compiled Kimi and runtime-owned Muse rows, got %v/%v", foundKimi, foundMuse)
+	}
+}
+
+func TestLaunchCompileCatalogRefusals(t *testing.T) {
+	for _, tc := range []struct{ code, subject, body string }{
+		{"legacy_curator_catalog_present", "legacy_curator_catalog_present", "schema_version=1"},
+		{"catalog_conflicting", "openai/astra", "schema_version=1\n[vendors.openai.models.astra]\ncontext_window=200000"},
+		{"catalog_malformed", "openai/demo.context_window", "schema_version=1\n[vendors.openai.models.demo]\ncontext_window=0"},
+		{"catalog_unsupported", "schema_version", "schema_version=2"},
+		{"catalog_read_failed", "", ""},
+		{"effort_not_in_vocabulary", "", "schema_version=1"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			home := t.TempDir()
+			dir := filepath.Join(home, ".haligward")
+			if tc.code == "legacy_curator_catalog_present" {
+				dir = filepath.Join(home, ".curator")
+			}
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "catalog.toml")
+			if tc.code == "catalog_read_failed" {
+				if err := os.Symlink("absent", path); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			req, err := json.Marshal(launchCompileRequest{EnvID: "codex", Model: "astra", Effort: "persistent", Env: []string{"HOME=" + home}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out, stderr bytes.Buffer
+			code := run([]string{"launch-compile"}, bytes.NewReader(req), &out, &stderr)
+			var got errorEnvelope
+			if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			if code != 1 || got.Protocol != protocolVersion || got.Error.Code != tc.code || got.Error.Subject != tc.subject ||
+				got.Error.Message == "" || strings.Contains(got.Error.Message, home) ||
+				(tc.subject == "" && strings.Contains(out.String(), `"subject"`)) {
+				t.Fatalf("exit %d, output %s", code, out.String())
+			}
+		})
+	}
+}
+
+func TestLaunchCompileMoonshotKimiNoEffort(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "kimi"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, effort := range []string{"none", " NoNe ", ""} {
+		for name, req := range map[string]string{
+			"spec": fmt.Sprintf(`{"spec":{"version":"launch-spec/v1","seat":"test","harness":"kimi","model":"kimi-code/k3-256k","effort":%q},"env":[%q,%q]}`, effort, "PATH="+bin, "HOME="+t.TempDir()),
+			"flat": fmt.Sprintf(`{"env_id":"kimi","model":"kimi-code/k3-256k","effort":%q,"env":[%q,%q]}`, effort, "PATH="+bin, "HOME="+t.TempDir()),
+		} {
+			var out, stderr bytes.Buffer
+			code := run([]string{"launch-compile"}, strings.NewReader(req), &out, &stderr)
+			var result struct {
+				System string   `json:"system"`
+				Argv   []string `json:"argv"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+				t.Fatalf("%s effort %q: %v", name, effort, err)
+			}
+			if code != 0 || result.System != "kimi" || !slices.Equal(result.Argv, []string{"--model", "kimi-code/k3-256k"}) {
+				t.Fatalf("%s effort %q: exit %d, output %s", name, effort, code, out.String())
+			}
+		}
 	}
 }

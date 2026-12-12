@@ -218,7 +218,7 @@ func TestReworkPeekKeysMemoOnHomePaths(t *testing.T) {
 	if got := Peek(); !got.Absent || got.Err != nil {
 		t.Fatalf("first home should be absent: %+v", got)
 	}
-	curatorDir := filepath.Join(second, ".curator")
+	curatorDir := filepath.Join(second, ".haligward")
 	if err := os.MkdirAll(curatorDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -385,4 +385,40 @@ func TestReworkInheritedVsExplicitIdenticalNoConflict(t *testing.T) {
 			t.Fatalf("want Curator rows with a warning: source=%q warning=%+v", cfg.Source, warning)
 		}
 	})
+}
+
+func TestPeekRefusesLegacyConfigBeforeCacheLookup(t *testing.T) {
+	for _, file := range []string{runtimesFileName, enginesFileName} {
+		for _, initial := range []string{"absent", "configured"} {
+			t.Run(file+"/"+initial, func(t *testing.T) {
+				home := t.TempDir()
+				t.Setenv("HOME", home)
+				if initial == "configured" {
+					dir := filepath.Join(home, ".haligward")
+					if err := os.Mkdir(dir, 0o700); err != nil {
+						t.Fatal(err)
+					}
+					writeCuratorFile(t, dir, runtimesFileName, curatorPiRuntimes(t.TempDir()))
+					writeCuratorFile(t, dir, enginesFileName, curatorEnginesMLX)
+				}
+				if got := Peek(); got.Err != nil || got.Absent != (initial == "absent") {
+					t.Fatalf("cache warmup: %+v", got)
+				}
+				legacy := filepath.Join(home, ".curator")
+				if err := os.Mkdir(legacy, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if initial == "absent" {
+					writeCuratorFile(t, legacy, file, "invalid")
+				} else if err := os.Symlink("missing", filepath.Join(legacy, file)); err != nil {
+					t.Fatal(err)
+				}
+				ref := requireRefusal(t, Peek().Err, ErrConflicting, RefusalConflicting)
+				if ref.File != file || ref.Subject != "legacy_curator_config_present" {
+					t.Fatalf("unexpected legacy refusal %+v", ref)
+				}
+				requireSanitized(t, ref, home)
+			})
+		}
+	}
 }

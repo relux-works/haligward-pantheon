@@ -55,8 +55,8 @@ import (
 // A row NOT named below is still reported by both pins exactly as before.
 // TestAnUnnamedExtraRowIsStillRefusedByBothPins is the mutant that says so.
 
-// declaredHereRows maps a row this module declares first to the vendor that
-// declares it.
+// declaredHereRows pins ranked additions. Unmeasured rows have a separate
+// catalog, membership check and independent provenance floor.
 //
 // The astra pair is ONE model under two spellings.
 //
@@ -78,11 +78,6 @@ import (
 // Code CLI. Each pair is one model under two names, and each pair's shared
 // score is legal for the reason the astra pair's is.
 var declaredHereRows = map[vendorplugin.ModelID]vendorplugin.VendorID{
-	"claude-fable-5-2":      "anthropic",
-	"gemini-4-neon-xhigh":   "google",
-	"gemini-4-neon-high":    "google",
-	"gemini-4-neon-medium":  "google",
-	"gemini-4-neon-low":     "google",
 	"gemini-4-argon-high":   "google",
 	"gemini-4-argon-medium": "google",
 	"gemini-4-argon-low":    "google",
@@ -92,20 +87,12 @@ var declaredHereRows = map[vendorplugin.ModelID]vendorplugin.VendorID{
 	"astra":                 "openai",
 	"gpt-6-sol":             "openai",
 	// gpt-6.1-sol, read off codex-cli 0.159.0 on 2026-09-29; `sol` moved to it.
-	"gpt-6.1-sol": "openai",
-	// Catalog-only availability rows read from models_cache.json; their
-	// evidence now cites the codex-cli 0.177.3 read of 2026-12-12.
-	"gpt-6.3-astra":     "openai",
-	"gpt-6.2-sol":       "openai",
-	"gpt-6.2-astra":     "openai",
-	"gpt-6.1-terra":     "openai",
-	"gpt-reserve":       "openai",
-	"codex-auto-review": "openai",
-	"sol":               "openai",
-	"gpt-6-luna":        "openai",
-	"luna":              "openai",
-	"claude-opus-5-5":   "anthropic",
-	"opus":              "anthropic",
+	"gpt-6.1-sol":     "openai",
+	"sol":             "openai",
+	"gpt-6-luna":      "openai",
+	"luna":            "openai",
+	"claude-opus-5-5": "anthropic",
+	"opus":            "anthropic",
 	// claude-sonnet-5-5 and its `sonnet` spelling, read off Claude Code 2.1.284
 	// on 2026-09-28.
 	"claude-sonnet-5-5": "anthropic",
@@ -183,18 +170,6 @@ var declaredHereCatalogEvidence = map[vendorplugin.VendorID]string{
 	"openai":    "codex debug models",
 	"anthropic": "claude -p --model",
 	"google":    "operator declaration",
-}
-
-const googleNeonCatalogEvidence = "Google Antigravity model catalog " +
-	"(https://antigravity.google/docs/models, checked 2026-11-24); " +
-	"Google Antigravity CLI headless reference " +
-	"(https://antigravity.google/docs/cli/headless/, checked 2026-11-24)"
-
-// declaredHereUnmeasuredCatalogEvidence pins the source accepted for
-// availability-only rows that come from a model catalog rather than a probe.
-var declaredHereUnmeasuredCatalogEvidence = map[vendorplugin.VendorID]string{
-	"openai": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
-	"google": googleNeonCatalogEvidence,
 }
 
 // portedScoreObservation is the sentence rank() puts on a PORTED row. A
@@ -280,17 +255,8 @@ func TestEveryDeclaredHereRowRestsOnTheVendorCatalog(t *testing.T) {
 // that keeps the searched-for token in place and changes what the basis claims.
 func declaredHereEvidenceProblems(id vendorplugin.ModelID, model vendorplugin.Model) []string {
 	var problems []string
-	if model.Unmeasured != nil {
-		if err := model.Validate(); err != nil {
-			return []string{err.Error()}
-		}
-		if !strings.Contains(model.Unmeasured.Source, "Curator orchestrator") {
-			wantSource := declaredHereUnmeasuredCatalogEvidence[declaredHereRows[id]]
-			if wantSource == "" || model.Unmeasured.Source != wantSource {
-				return []string{fmt.Sprintf("unmeasured row lacks attributed probe or current catalog evidence %q", wantSource)}
-			}
-		}
-		return nil // Availability-only claim, with no source PolicyRank or benchmark assertion.
+	if model.Rank == nil {
+		return []string{fmt.Sprintf("declared-here model %q lost its rank", id)}
 	}
 	if err := model.Rank.Validate(); err != nil {
 		return append(problems, fmt.Sprintf("declared-here model %q: %v", id, err))
@@ -386,24 +352,21 @@ func TestTheDeclaredHereEvidenceRuleFiresOnABasisThatKeepsTheToken(t *testing.T)
 }
 
 func TestUnmeasuredOpenAIRowsRequireExactCurrentCatalogEvidence(t *testing.T) {
-	for _, id := range []vendorplugin.ModelID{"gpt-6.3-astra", "gpt-6.2-sol"} {
-		model, declared := declaredHereModel(t, id)
-		if !declared || model.Unmeasured == nil {
-			t.Fatalf("vendor %s no longer declares %q as unmeasured", declaredHereRows[id], id)
-		}
-
-		for _, source := range []string{
-			"somebody's recollection",
-			"OpenAI Codex CLI models_cache.json (codex-cli 0.166.0, read 2026-11-23)",
-			"OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)",
-		} {
-			t.Run(string(id)+"/"+source, func(t *testing.T) {
-				mutant := model
-				claim := *model.Unmeasured
-				claim.Source = source
-				mutant.Unmeasured = &claim
-				requireReport(t, declaredHereEvidenceProblems(id, mutant), "lacks attributed probe or current catalog evidence")
-			})
+	for _, source := range []string{
+		"somebody's recollection",
+		"OpenAI Codex CLI models_cache.json (codex-cli 0.166.0, read 2026-11-23)",
+		"OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)",
+	} {
+		for _, id := range []vendorplugin.ModelID{"gpt-6.3-astra", "gpt-6.2-sol"} {
+			vendors := compiledVendors(t)
+			for _, model := range vendors["openai"] {
+				if model.ID == id {
+					model.Unmeasured.Source = source
+				}
+			}
+			if err := checkAvailability(availabilityRows(t), vendors); err == nil || !strings.Contains(err.Error(), string(id)) {
+				t.Errorf("source substitution for %s: %v", id, err)
+			}
 		}
 	}
 }
@@ -418,27 +381,23 @@ func TestUnmeasuredOpenAIRowsRequireExactCurrentCatalogEvidence(t *testing.T) {
 // when the leaderboard counted the two equal or an interpolation was placed
 // carelessly; either way it is argued in the evidence, never absorbed.
 func TestADeclaredRowMayNotTieAPortedOne(t *testing.T) {
-	if len(declaredHereRows) == 0 {
-		t.Skip("no row is declared ahead of the board's registry")
-	}
-	for _, id := range sortedModelIDs(declaredHereRows) {
-		vendor := declaredHereRows[id]
-		added, declared := declaredHereModel(t, id)
-		if !declared {
-			continue // reported by TestEveryDeclaredHereRowIsDeclared
-		}
-		if added.Unmeasured != nil {
-			// No rank is present; exclusion before tie counting has its own negative control.
-			continue
-		}
-		plugin, _ := vendorplugin.Default.Lookup(vendor)
-		for _, other := range plugin.Models() {
-			if other.ID == id || declaredHereRows[other.ID] == vendor {
+	checkDeclaredTies(t, compiledVendors(t))
+}
+
+func checkDeclaredTies(t *testing.T, vendors vendorModels) {
+	t.Helper()
+	for vendor, models := range vendors {
+		for _, added := range models {
+			if added.Rank == nil || declaredHereRows[added.ID] != vendor {
 				continue
 			}
-			if other.Rank.Score == added.Rank.Score {
-				t.Errorf("declared-here model %q scores %d and vendor %s's ported row %q carries the same score; the derived lineup would then report %q tied, which is an equality no capture of the board's table records",
-					id, added.Rank.Score, vendor, other.ID, other.ID)
+			for _, other := range models {
+				if other.Rank == nil {
+					continue
+				}
+				if declaredHereRows[other.ID] != vendor && other.Rank.Score == added.Rank.Score {
+					t.Errorf("declared-here model %q ties ported %s row %q at %d", added.ID, vendor, other.ID, added.Rank.Score)
+				}
 			}
 		}
 	}
@@ -512,7 +471,7 @@ func TestAnUnnamedExtraRowIsStillRefusedByBothPins(t *testing.T) {
 	})
 
 	byVendor := portedModels(t)
-	byVendor["openai"] = openai.Models()
+	byVendor["openai"] = rankedModels(openai.Models())
 	sourceProblems := comparePort(loadSourceRegistry(t), declaredRuntimes(t), byVendor)
 	requireReport(t, sourceProblems, `declares model "gpt-7-nobody-published-this", which is not a row of the source table`)
 
@@ -533,9 +492,7 @@ func TestADeclaredHereRowThatDisappearsIsReported(t *testing.T) {
 	vendor := declaredHereRows[id]
 
 	byVendor := portedModels(t)
-	byVendor[vendor] = vendorRowsWith(t, vendor, func(rows []vendorplugin.Model) []vendorplugin.Model {
-		return dropRow(t, rows, id)
-	}).Models()
+	byVendor[vendor] = dropRow(t, byVendor[vendor], id)
 
 	problems := comparePort(loadSourceRegistry(t), declaredRuntimes(t), byVendor)
 	requireReport(t, problems, "declares here, and that vendor declares no such model")

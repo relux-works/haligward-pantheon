@@ -155,38 +155,6 @@ const openaiCodexCatalogGPT6 = "the OpenAI Codex CLI model catalog, read with `c
 // answered on that date. codex-cli 0.155.1 did not list the row at all.
 const openaiCodexCatalogGPT61 = "the OpenAI Codex CLI model catalog, read with `codex debug models` (codex-cli 0.159.0, 2026-09-29)"
 
-// openaiCodexCatalogCurrent is the current Codex CLI model-cache read. Its
-// catalog-only rows below carry availability evidence, not benchmark claims.
-//
-// At codex-cli 0.177.3 on 2026-12-12 the cache lists gpt-6.3-astra (priority 1,
-// context_window 272000, default_reasoning_level medium), gpt-6.2-sol (2,
-// 500000), gpt-6.2-astra (3, 272000), gpt-reserve (4, hidden), gpt-6.1-terra
-// (5, 500000), gpt-6.1-sol (6, 500000), gpt-6-astra (7), gpt-6-sol (8),
-// gpt-6-luna (9), gpt-5.6-sol (10, hidden), gpt-5.6-terra (11, hidden),
-// gpt-5.6-luna (12) and codex-auto-review (13, hidden). Every row states
-// max_context_window 872000.
-const openaiCodexCatalogCurrent = "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)"
-
-// The cache default is recorded in the evidence and as Effort.Recommended.
-// resolveEffort applies that recommendation when an unmeasured row omits
-// effort. The cache also lists `ultra` for the current explicit-ID rows (and
-// several ranked rows), plus `persistent` on `gpt-6.3-astra`; module policy
-// excludes both from the accepted ordered reasoning-depth vocabulary because
-// `ultra` is a sub-agent delegation mode and `persistent` is a 24-hour
-// persistent turn-budget autonomous mode (`persistent_turn_budget` /
-// `persistent_instructions`), not a reasoning-depth step on minimal..max.
-func openaiUnmeasuredFromCurrentCatalog(id, defaultEffort string, contextWindow int, supportedEfforts string) *UnmeasuredClaim {
-	return &UnmeasuredClaim{
-		Kind:   "unmeasured",
-		AsOf:   "2026-12-12",
-		Source: openaiCodexCatalogCurrent,
-		Observation: "models_cache.json lists " + id + " with default_reasoning_level \"" + defaultEffort +
-			"\", context_window " + strconv.Itoa(contextWindow) +
-			", max_context_window 872000, and supported_reasoning_levels [" + supportedEfforts +
-			"]; availability metadata only, no capability measurement",
-	}
-}
-
 // rank builds a capability rank for a PORTED row: a bench-anchored score, the
 // bench claim behind it, and the source registry's own PolicyRank for the row.
 //
@@ -447,66 +415,100 @@ var openaiModels = []Model{
 		Lifecycle:   LifecycleCurrent,
 		Effort:      openaiSol61Effort(),
 		// 500000 since the codex-cli 0.174.0 cache read of 2026-12-05
-		// (openaiCodexCatalogCurrent); the 0.159.0 read stated 272000. The
+		// in models_cache.json; the 0.159.0 read stated 272000. The
 		// window is a presentation fact: the rank and its evidence above are
 		// unchanged, and the `sol` alias mirrors this value.
 		ContextWindowTokens: openaiSol61ContextWindowTokens,
 		Systems:             []string{"codex"},
 	},
+	// The cache default is recorded in the evidence and as Effort.Recommended.
+	// resolveEffort applies that recommendation when an unmeasured row omits
+	// effort. The cache also lists `ultra` for the current explicit-ID rows (and
+	// several ranked rows), plus `persistent` on `gpt-6.3-astra`; module policy
+	// excludes both from the accepted ordered reasoning-depth vocabulary because
+	// `ultra` is a sub-agent delegation mode and `persistent` is a 24-hour
+	// persistent turn-budget autonomous mode (`persistent_turn_budget` /
+	// `persistent_instructions`), not a reasoning-depth step on minimal..max.
+	// BEGIN GENERATED UNMEASURED
 	{
-		ID:                  "gpt-6.3-astra",
-		Description:         "Current Codex model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-6.3-astra", "medium", 272_000, "low, medium, high, xhigh, max, ultra, persistent"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("medium", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 272_000,
+		ID:          "gpt-6.3-astra",
+		Description: "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists gpt-6.3-astra with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra, persistent]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "medium"},
+		ContextWindowTokens: 272000,
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "gpt-6.2-sol",
-		Description:         "Current Codex model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-6.2-sol", "low", 500_000, "low, medium, high, xhigh, max, ultra"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("low", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 500_000,
+		ID:          "gpt-6.2-sol",
+		Description: "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists gpt-6.2-sol with default_reasoning_level \"low\", context_window 500000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "low"},
+		ContextWindowTokens: 500000,
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "gpt-6.2-astra",
-		Description:         "Current Codex model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-6.2-astra", "low", 272_000, "low, medium, high, xhigh, max, ultra"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("low", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 272_000,
+		ID:          "gpt-6.2-astra",
+		Description: "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists gpt-6.2-astra with default_reasoning_level \"low\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "low"},
+		ContextWindowTokens: 272000,
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "gpt-6.1-terra",
-		Description:         "Current Codex model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-6.1-terra", "low", 500_000, "low, medium, high, xhigh, max, ultra"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("low", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 500_000,
+		ID:          "gpt-6.1-terra",
+		Description: "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists gpt-6.1-terra with default_reasoning_level \"low\", context_window 500000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "low"},
+		ContextWindowTokens: 500000,
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "gpt-reserve",
-		Description:         "Codex reserve model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-reserve", "medium", 272_000, "low, medium, high, xhigh, max"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("medium", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 272_000,
+		ID:          "gpt-reserve",
+		Description: "Codex reserve model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists gpt-reserve with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "medium"},
+		ContextWindowTokens: 272000,
 		Systems:             []string{"codex"},
 	},
 	{
-		ID:                  "codex-auto-review",
-		Description:         "Codex automated-review model; availability is recorded, but capability has not been measured or ranked",
-		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("codex-auto-review", "medium", 272_000, "low, medium, high, xhigh, max"),
-		Lifecycle:           LifecycleCurrent,
-		Effort:              openaiEffortRequired("medium", []string{"low", "medium", "high", "xhigh", "max"}),
-		ContextWindowTokens: 272_000,
+		ID:          "codex-auto-review",
+		Description: "Codex automated-review model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured: &UnmeasuredClaim{
+			Kind: "unmeasured", AsOf: "2026-12-12",
+			Source:      "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+			Observation: "models_cache.json lists codex-auto-review with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max]; availability metadata only, no capability measurement",
+		},
+		Lifecycle:           "current",
+		Effort:              EffortDeclaration{Support: EffortRequired, Vocabulary: []string{"low", "medium", "high", "xhigh", "max"}, Recommended: "medium"},
+		ContextWindowTokens: 272000,
 		Systems:             []string{"codex"},
 	},
+	// END GENERATED UNMEASURED
 	{
 		ID:          "gpt-6-sol",
 		Description: "The gpt-6 generation's everyday frontier coding model: the hard agentic work below astra, at a fraction of astra's cost per turn",

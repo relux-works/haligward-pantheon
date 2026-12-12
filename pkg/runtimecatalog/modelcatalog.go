@@ -1,6 +1,8 @@
 package runtimecatalog
 
 import (
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -10,8 +12,7 @@ import (
 
 // Model catalog, schema model-catalog/1.
 //
-// ~/.haligward/catalog.toml (legacy fallback: ~/.curator/catalog.toml) lets the
-// operator declare what can be launched as plain strings in a
+// ~/.haligward/catalog.toml lets the operator declare launchable models in a
 // vendor > model > reasoning hierarchy, so a new model or reasoning word needs
 // no code change in this module or its consumers. The
 // file is ADDITIVE to the module's own declarations: it may add models to a
@@ -58,12 +59,13 @@ type CatalogEffort struct {
 
 // CatalogModel is one model row in the catalog.
 type CatalogModel struct {
-	ID          vendorplugin.ModelID
-	Description string
-	Systems     []agentic.SystemID
-	Aliases     []vendorplugin.ModelID
-	Lifecycle   vendorplugin.Lifecycle
-	Effort      *CatalogEffort
+	ID            vendorplugin.ModelID
+	Description   string
+	Systems       []agentic.SystemID
+	Aliases       []vendorplugin.ModelID
+	Lifecycle     vendorplugin.Lifecycle
+	Effort        *CatalogEffort
+	ContextWindow *int
 	// declared lists the keys the row spelled, so an extension of a module
 	// row can be told apart from a new declaration.
 	declared []string
@@ -82,11 +84,11 @@ type ModelCatalog struct {
 	Vendors     []CatalogVendor
 }
 
-// LoadModelCatalog reads catalog.toml from the curator directory. A missing
+// LoadModelCatalog reads catalog.toml from an explicit directory. A missing
 // file is the zero catalog; a file that exists but cannot be read is
 // read_failed, never absence.
-func LoadModelCatalog(curatorDir string) (ModelCatalog, error) {
-	data, present, err := readOptional(curatorDir, CatalogFile)
+func LoadModelCatalog(dir string) (ModelCatalog, error) {
+	data, present, err := readStrictOptionalRegularFile(filepath.Join(dir, CatalogFile), maxCatalogBytes)
 	if err != nil {
 		return ModelCatalog{}, err
 	}
@@ -212,6 +214,13 @@ func parseCatalogModel(vendorID, rawID string, raw any) (CatalogModel, error) {
 				return CatalogModel{}, refuse(RefusalMalformed, CatalogFile, subject+".lifecycle")
 			}
 			model.Lifecycle = vendorplugin.Lifecycle(text)
+		case "context_window":
+			tokens, ok := integer(value)
+			if !ok || tokens < 1 || tokens > 100_000_000 {
+				return CatalogModel{}, refuse(RefusalMalformed, CatalogFile, subject+".context_window")
+			}
+			window := int(tokens)
+			model.ContextWindow = &window
 		case "systems":
 			words, ok := stringList(value)
 			if !ok || len(words) == 0 {
@@ -478,6 +487,13 @@ func declareModel(vendor vendorplugin.VendorID, row CatalogModel, scale []string
 		Publisher:        string(vendor),
 		OperatorDeclared: true,
 	}
+	if row.ContextWindow != nil {
+		window := *row.ContextWindow
+		if slices.Contains(row.Systems, agentic.SystemID("claude-code")) && (window < 100_000 || window > 1_000_000) {
+			return nil, refuse(RefusalMalformed, CatalogFile, subject+".context_window")
+		}
+		model.ContextWindowTokens = window
+	}
 	if err := model.Validate(); err != nil {
 		return nil, refuse(RefusalMalformed, CatalogFile, subject)
 	}
@@ -522,7 +538,7 @@ func indexOf(values []string, expected string) int {
 }
 
 func effortWord(word string) bool {
-	return word != "" && safe(word) == word
+	return word != "" && !strings.EqualFold(word, "none") && safe(word) == word
 }
 
 // unknownKey and invalidID are the fixed diagnostic labels for a key the

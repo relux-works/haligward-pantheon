@@ -2,12 +2,25 @@
 
 **Schema version:** 1
 **Owner:** `haligward-pantheon` runtime-catalog slice
-**Audience:** Curator runtime discovery and role-profile consumers
+**Audience:** Pantheon operators, runtime discovery and role-profile consumers
 
-This document freezes the operator-file contract needed by the runtime catalog
-and by the role-profile consumer. The files are machine-local under
-`~/.curator/`; they are not project files, board attachments, or repository
-configuration.
+Pantheon reads machine-local TOML files under `~/.haligward/`. The model
+catalog is standalone. It needs only an effective `HOME` in the launch
+environment and the vendor plugins compiled into Pantheon.
+
+## Migrating from `~/.curator/`
+
+Move `~/.curator/catalog.toml` to `~/.haligward/catalog.toml` and remove
+the legacy entry. Do the same for `runtimes.toml` and `engines.toml`. If a
+destination already exists, reconcile the two files before removing the old
+one. A directory or dangling symlink at the old name also blocks discovery.
+
+Interactive launch compilation reports `legacy_curator_catalog_present`
+when the old model catalog exists. Local model discovery checks for both
+legacy runtime and engine files before using a cached result. Either yields
+a `conflicting` refusal with subject `legacy_curator_config_present` and
+the affected basename. The separate `~/.agents/.configs/local-models.toml`
+fallback remains available.
 
 ## Shared rules
 
@@ -29,10 +42,10 @@ configuration.
   time windows, effort declarations, and billing classes are preserved exactly
   by value. This schema does not reinterpret or widen those policies.
 
-## `~/.curator/runtimes.toml`
+## `~/.haligward/runtimes.toml`
 
 The runtime catalog declares a machine runtime and its system. An engine
-reference names an entry in `~/.curator/engines.toml`; engine entry contents
+reference names an entry in `~/.haligward/engines.toml`; engine entry contents
 remain owned by `curator-engines`.
 
 ```toml
@@ -107,7 +120,7 @@ non-negative bound for `context_window_tokens` above.
 The catalog parser does not start an engine, probe it, construct launch
 transport, or decide project admission.
 
-## `~/.curator/engines.toml`
+## `~/.haligward/engines.toml`
 
 The engine catalog is owned by `curator-engines`. Its entries use
 `[engines.<name>]`. This package reads the catalog only to establish whether a
@@ -132,7 +145,7 @@ engine = "mlx"
 ## Exact local weights (additive; schema stays 1)
 
 **Status:** documented contract only. The readers, validation and certified
-launch gate land with the switch of the launch path to the `~/.curator`
+launch gate land with the switch of the launch path to the `~/.haligward`
 catalog, the engine side with `curator-engines`.
 Nothing in this section is enforced by the current readers.
 
@@ -241,7 +254,7 @@ merges pins like other values: a valid source fills absence, an equal value is
 a no-op, a disagreement is a typed `conflicting` refusal, and an absent source
 preserves the destination. A pin is never synthesized from the engine value.
 
-## `~/.curator/models.toml`
+## `~/.haligward/models.toml`
 
 `models.toml` may contain other operator-owned policy tables. The binding
 parser reads `[bindings.<role>]`; import copies admission, window, effort,
@@ -262,7 +275,7 @@ value absent is discoverable as unbound. A present value with the wrong TOML
 type is malformed. Profile spelling is preserved exactly for the Curator
 consumer. No implicit profile, runtime, credential, or launch mode is selected.
 
-## `~/.curator/catalog.toml` (model catalog, `model-catalog/1`)
+## `~/.haligward/catalog.toml` (model catalog, `model-catalog/1`)
 
 The model catalog declares what can be launched, as plain strings in a
 vendor > model > reasoning hierarchy, so a new model or reasoning word needs no
@@ -280,6 +293,7 @@ after = "max"         # a word already on the scale (the module's or an earlier 
 description = "What the model is best used for"   # optional
 systems     = ["codex"]                            # required for a new row
 aliases     = ["g69"]                              # optional
+context_window = 272000                           # optional, in tokens
 lifecycle   = "current"                            # optional: current | preview | legacy
 effort      = { support = "required", accepts = ["low", "high", "deepest"], recommended = "low" }
 
@@ -293,6 +307,12 @@ effort      = { accepts = ["minimal"] }            # only accepts may extend it
   (`required` or `none`). A `required` row also needs a non-empty `accepts` and
   a `recommended` word from it; a `none` row carries neither. It is an operator-declared row: admitted when named
   explicitly, never placed in a lineup or picked by a default.
+- A new row may set `context_window` to an integer from 1 through 100,000,000
+  tokens. If `systems` includes `claude-code`, the range is 100,000 through
+  1,000,000 inclusive. Claude exports that value to the child as
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW`. Omission preserves the inherited
+  environment. Other systems use the value as metadata only. Aliases
+  inherit the window and launch under their target ID.
 - A row naming a module model may only carry `effort = { accepts = [...] }`. The
   words are added to that model and to every alias of it, as
   `EffortDeclaration.OperatorAccepts`: launches admit them, but the module's own
@@ -315,6 +335,24 @@ effort      = { accepts = ["minimal"] }            # only accepts may extend it
 - Unknown keys refuse as `malformed`; a newer `schema_version` refuses as
   `unsupported`; a missing file is the empty catalog; an unreadable one is
   `read_failed`.
+
+### Interactive launch behavior
+
+The last `HOME` entry in the launch environment wins, including any trailing
+spaces. An absent or empty value disables operator model discovery.
+`catalog.toml` must be a regular file of at most 1 MiB. Symlinks, FIFOs,
+directories, oversized files and read errors produce `catalog_read_failed`.
+Pantheon validates the whole file even when the request omits model or
+effort, or the harness has no effort transport. An unknown model ID still
+passes through to the harness after validation.
+
+`haligward-pantheon capabilities` reports the compiled `model_catalog`
+with schema version 1, the effort order, vendor IDs, model rows and runtime
+declarations. Runtime-owned models such as Muse appear under their
+declarations. This command ignores operator files and never probes a target.
+`launch-compile` reports `catalog_malformed`, `catalog_unsupported`,
+`catalog_conflicting` or `catalog_read_failed` with a sanitized `subject`
+when available. An explicit `spec.effort` of `none` omits effort transport.
 
 ## Discovery and typed refusal contract
 

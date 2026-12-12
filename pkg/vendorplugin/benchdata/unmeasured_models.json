@@ -1,0 +1,367 @@
+[
+  {
+    "vendor": "openai",
+    "id": "gpt-6.3-astra",
+    "description": "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists gpt-6.3-astra with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra, persistent]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "medium"
+    },
+    "context_window_tokens": 272000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "openai",
+    "id": "gpt-6.2-sol",
+    "description": "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists gpt-6.2-sol with default_reasoning_level \"low\", context_window 500000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "low"
+    },
+    "context_window_tokens": 500000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "openai",
+    "id": "gpt-6.2-astra",
+    "description": "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists gpt-6.2-astra with default_reasoning_level \"low\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "low"
+    },
+    "context_window_tokens": 272000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "openai",
+    "id": "gpt-6.1-terra",
+    "description": "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists gpt-6.1-terra with default_reasoning_level \"low\", context_window 500000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max, ultra]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "low"
+    },
+    "context_window_tokens": 500000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "openai",
+    "id": "gpt-reserve",
+    "description": "Codex reserve model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists gpt-reserve with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "medium"
+    },
+    "context_window_tokens": 272000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "openai",
+    "id": "codex-auto-review",
+    "description": "Codex automated-review model; availability is recorded, but capability has not been measured or ranked",
+    "as_of": "2026-12-12",
+    "source": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
+    "observation": "models_cache.json lists codex-auto-review with default_reasoning_level \"medium\", context_window 272000, max_context_window 872000, and supported_reasoning_levels [low, medium, high, xhigh, max]; availability metadata only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "medium"
+    },
+    "context_window_tokens": 272000,
+    "systems": [
+      "codex"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "anthropic",
+    "id": "claude-fable-5-2",
+    "description": "Explicit-only Claude model with confirmed availability; capability has not been measured or ranked",
+    "as_of": "2026-11-10",
+    "source": "Curator orchestrator probe, 2026-11-10 approximately 00:05Z",
+    "observation": "`claude -p --model claude-fable-5-2 \"reply ok\"` returned ok, exit 0; availability only, no capability measurement",
+    "lifecycle": "current",
+    "effort": {
+      "support": "required",
+      "vocabulary": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "recommended": "high"
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "claude-code"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "google",
+    "id": "gemini-4-neon-xhigh",
+    "description": "Gemini 4 Neon with Extra (xhigh) thinking",
+    "as_of": "2026-11-24",
+    "source": "Google Antigravity model catalog (https://antigravity.google/docs/models, checked 2026-11-24); Google Antigravity CLI headless reference (https://antigravity.google/docs/cli/headless/, checked 2026-11-24)",
+    "observation": "the model catalog and CLI headless reference document gemini-4-neon-xhigh at Extra (xhigh) thinking; capability has not been measured or ranked",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "antigravity"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "google",
+    "id": "gemini-4-neon-high",
+    "description": "Gemini 4 Neon with high thinking",
+    "as_of": "2026-11-24",
+    "source": "Google Antigravity model catalog (https://antigravity.google/docs/models, checked 2026-11-24); Google Antigravity CLI headless reference (https://antigravity.google/docs/cli/headless/, checked 2026-11-24)",
+    "observation": "the model catalog and CLI headless reference document gemini-4-neon-high at high thinking; capability has not been measured or ranked",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "antigravity"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "google",
+    "id": "gemini-4-neon-medium",
+    "description": "Gemini 4 Neon with medium thinking",
+    "as_of": "2026-11-24",
+    "source": "Google Antigravity model catalog (https://antigravity.google/docs/models, checked 2026-11-24); Google Antigravity CLI headless reference (https://antigravity.google/docs/cli/headless/, checked 2026-11-24)",
+    "observation": "the model catalog and CLI headless reference document gemini-4-neon-medium at medium thinking; capability has not been measured or ranked",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "antigravity"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "google",
+    "id": "gemini-4-neon-low",
+    "description": "Gemini 4 Neon with low thinking",
+    "as_of": "2026-11-24",
+    "source": "Google Antigravity model catalog (https://antigravity.google/docs/models, checked 2026-11-24); Google Antigravity CLI headless reference (https://antigravity.google/docs/cli/headless/, checked 2026-11-24)",
+    "observation": "the model catalog and CLI headless reference document gemini-4-neon-low at low thinking; capability has not been measured or ranked",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "antigravity"
+    ],
+    "publisher": ""
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/kimi-for-coding",
+    "description": "Default Kimi Code CLI coding model alias",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/kimi-for-coding: default managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/kimi-for-coding-highspeed",
+    "description": "Kimi Code CLI high-speed coding model alias",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/kimi-for-coding-highspeed: high-speed managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/k3.1-pro",
+    "description": "MoonshotAI Kimi K3.1 Pro model via Kimi Code CLI",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/k3.1-pro: k3.1-pro managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/k3.1-pro-highspeed",
+    "description": "MoonshotAI Kimi K3.1 Pro high-speed model via Kimi Code CLI",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/k3.1-pro-highspeed: k3.1-pro-highspeed managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/k3",
+    "description": "MoonshotAI Kimi K3 model via Kimi Code CLI",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/k3: k3 managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  },
+  {
+    "vendor": "moonshot",
+    "id": "kimi-code/k3-256k",
+    "description": "MoonshotAI Kimi K3 256k context model via Kimi Code CLI",
+    "as_of": "2026-11-26",
+    "source": "MoonshotAI Kimi Code CLI 2.8.1 config.toml (managed:kimi-code) & https://www.kimi.com/code/docs/en/ (checked 2026-11-26)",
+    "observation": "kimi-code/k3-256k: k3-256k managed:kimi-code alias in kimi 2.8.1; capability is unmeasured on the Bug Hunt Bench",
+    "lifecycle": "current",
+    "effort": {
+      "support": "none",
+      "vocabulary": [],
+      "recommended": ""
+    },
+    "context_window_tokens": 0,
+    "systems": [
+      "kimi"
+    ],
+    "publisher": "moonshot"
+  }
+]

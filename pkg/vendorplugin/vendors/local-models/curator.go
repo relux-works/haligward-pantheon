@@ -1,6 +1,6 @@
-// Curator-catalog resolution for local runtimes.
+// Operator catalog resolution for local runtimes.
 //
-// The launch path reads ~/.curator/runtimes.toml plus ~/.curator/engines.toml
+// The launch path reads ~/.haligward/runtimes.toml plus ~/.haligward/engines.toml
 // as its source of local runtime/model rows and engine pointers. The legacy
 // ~/.agents/.configs/local-models.toml is an explicit fallback with a typed
 // deprecation warning. When both are present and disagree on an overlapping

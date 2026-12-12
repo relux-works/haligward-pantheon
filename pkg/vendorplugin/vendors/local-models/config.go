@@ -66,7 +66,7 @@ type ModelEntry struct {
 	Pointer             Pointer
 	Engine              plugin.Ref
 	// ExpectedWeightsID is the operator's exact-weights pin
-	// (gguf-sha256:<64 lowercase hex>) from the Curator catalog. Empty
+	// (gguf-sha256:<64 lowercase hex>) from the operator catalog. Empty
 	// means unpinned: readable, but never certified. Legacy
 	// local-models.toml has no pin and always leaves this empty.
 	ExpectedWeightsID string
@@ -93,13 +93,13 @@ type RuntimeEntry struct {
 }
 
 // Config is the fully parsed, fully validated content of one local-models
-// source: the Curator catalog (runtimes.toml plus engines.toml) or the legacy
+// source: the operator catalog (runtimes.toml plus engines.toml) or the legacy
 // local-models.toml fallback.
 type Config struct {
 	InferenceEngines []plugin.ID
 	Runtimes         []RuntimeEntry
 	// Source names the basename the rows were resolved from: "runtimes.toml"
-	// for the Curator catalog, "local-models.toml" for the legacy fallback.
+	// for the operator catalog, "local-models.toml" for the legacy fallback.
 	// Empty means a manually constructed config and reads as the legacy
 	// source for provenance.
 	Source string
@@ -139,7 +139,7 @@ func (c Config) EnginePlugins() []plugin.Plugin {
 // Warning carries the typed legacy deprecation when the legacy file is
 // present and resolution succeeded: either the legacy fallback (Curator
 // catalog absent) or the equal-content case (both present and agreeing, the
-// Curator rows win and the legacy file is ignored).
+// operator rows win and the legacy file is ignored).
 type ConfigResult struct {
 	Config  Config
 	Absent  bool
@@ -156,17 +156,31 @@ func localModelsFilePath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("localmodels: resolving the home directory: %w", err)
 	}
-	return filepath.Join(home, ".agents", ".configs", legacyFileName), nil
+	return legacyConfigPath(home), nil
 }
 
-// curatorDirPath is the Curator catalog directory: global only, for the same
+func legacyConfigPath(home string) string {
+	return filepath.Join(home, ".agents", ".configs", legacyFileName)
+}
+
+// operatorConfigDirPath is the operator catalog directory: global only, for the same
 // machine-fact reason as the legacy path.
-func curatorDirPath() (string, error) {
+func operatorConfigDirPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("localmodels: resolving the home directory: %w", err)
+		return "", refuse(RefusalReadFailed, runtimesFileName, "")
 	}
-	return filepath.Join(home, ".curator"), nil
+	// Check before every cache lookup, even if this home was previously absent.
+	for _, file := range []string{runtimesFileName, enginesFileName} {
+		_, err := os.Lstat(filepath.Join(home, ".curator", file))
+		if err == nil {
+			return "", refuse(RefusalConflicting, file, "legacy_curator_config_present")
+		}
+		if !os.IsNotExist(err) {
+			return "", refuse(RefusalReadFailed, file, "")
+		}
+	}
+	return filepath.Join(home, ".haligward"), nil
 }
 
 // readHomeConfigFile is the legacy single-file reader preserved for the
@@ -232,9 +246,9 @@ func (l *configLoader) load() ConfigResult {
 // every production caller shares. Peek and every Vendor constructed from a
 // real machine read through it. The legacy homeLoader shape survives only as
 // the isolated newConfigLoader unit-test fixture; production resolution reads
-// the Curator catalog with the legacy fallback through LoadAt.
+// the operator catalog with the legacy fallback through LoadAt.
 //
-// The memo keys on the resolved home paths (curator directory plus legacy
+// The memo keys on the resolved home paths (operator directory plus legacy
 // file path), so the same home resolves once however many callers ask, while
 // a different home never reuses another home's cached absence or rows.
 type homeCache struct {
@@ -251,7 +265,7 @@ func newHomeCache() *homeCache {
 }
 
 // homeCacheKey joins the two resolved paths with a NUL separator. Both
-// halves matter: the same curator directory with a different legacy file is
+// halves matter: the same operator directory with a different legacy file is
 // a different source set, not a cache hit.
 func homeCacheKey(curatorDir, legacyPath string) string {
 	return curatorDir + "\x00" + legacyPath
@@ -278,19 +292,17 @@ func (c *homeCache) get(curatorDir, legacyPath string) ConfigResult {
 // eventually built from — the memoization guarantees this costs one
 // resolution per home, however many callers ask.
 //
-// A machine with neither the Curator catalog nor the legacy file reports
+// A machine with neither the operator catalog nor the legacy file reports
 // Absent (not an error), preserving the conditional-registration contract.
 // Every other failure is a typed *Refusal.
 func Peek() ConfigResult {
-	curatorDir, err := curatorDirPath()
+	dir, err := operatorConfigDirPath()
 	if err != nil {
-		return ConfigResult{Err: refuse(RefusalReadFailed, runtimesFileName, "")}
+		return ConfigResult{Err: err}
 	}
-	legacyPath, err := localModelsFilePath()
-	if err != nil {
-		return ConfigResult{Err: refuse(RefusalReadFailed, runtimesFileName, "")}
-	}
-	return homeResolver.get(curatorDir, legacyPath)
+	// Both sources must refer to the same HOME snapshot.
+	legacyPath := legacyConfigPath(filepath.Dir(dir))
+	return homeResolver.get(dir, legacyPath)
 }
 
 // resolveWithPaths is Peek's testable core: LoadAt over explicit paths with

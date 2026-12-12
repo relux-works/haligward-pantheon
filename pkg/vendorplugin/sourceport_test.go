@@ -289,6 +289,12 @@ func comparePort(fixture sourceRegistry, declarations []vendorplugin.RuntimeDecl
 	for vendor, rows := range models {
 		index := map[vendorplugin.ModelID]vendorplugin.Model{}
 		for _, model := range rows {
+			if model.Rank == nil {
+				report("model %q has no rank in the ranked source projection", model.ID)
+			}
+			if _, duplicate := index[model.ID]; duplicate {
+				report("duplicate source projection row %q", model.ID)
+			}
 			index[model.ID] = model
 		}
 		remaining[vendor] = index
@@ -422,17 +428,31 @@ func comparePort(fixture sourceRegistry, declarations []vendorplugin.RuntimeDecl
 	return problems
 }
 
-// portedModels reads the four vendors out of the DEFAULT registry, which is the
-// registry a binary launches through.
-func portedModels(t *testing.T) map[vendorplugin.VendorID][]vendorplugin.Model {
+// Only ranked rows have a counterpart in the historical source. Verify the
+// full availability set before projecting it out of either ranked bijection.
+func portedModels(t *testing.T) vendorModels {
 	t.Helper()
-	out := map[vendorplugin.VendorID][]vendorplugin.Model{}
-	for vendor := range portedVendors {
-		plugin, registered := vendorplugin.Default.Lookup(vendor)
-		if !registered {
-			t.Fatalf("vendor %s is not registered in the default registry; importing its package is the production registration path and it did not happen", vendor)
+	vendors := compiledVendors(t)
+	if err := checkAvailability(availabilityRows(t), vendors); err != nil {
+		t.Fatal(err)
+	}
+	return rankedPort(vendors)
+}
+
+func rankedModels(models []vendorplugin.Model) []vendorplugin.Model {
+	var ranked []vendorplugin.Model
+	for _, model := range models {
+		if model.Rank != nil {
+			ranked = append(ranked, model)
 		}
-		out[vendor] = plugin.Models()
+	}
+	return ranked
+}
+
+func rankedPort(vendors vendorModels) vendorModels {
+	out := vendorModels{}
+	for vendor := range portedVendors {
+		out[vendor] = rankedModels(vendors[vendor])
 	}
 	return out
 }

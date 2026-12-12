@@ -222,21 +222,20 @@ func quotesPolicyRank(rank vendorplugin.CapabilityRank, policyRank int) bool {
 	return false
 }
 
-// portedRows is every row this module declares, from BOTH homes: the four
-// vendor plugins and the vendor-unresolved runtime declaration.
-//
-// Reading both is the whole point. The muse rows are the ones with no plugin
-// behind them, so a pin that walked only the registered vendors would leave
-// exactly the unowned rows unchecked while reporting 42 of 45 green.
+// portedRows includes the ranked declarations of the vendor-unresolved runtime.
 func portedRows(t *testing.T) map[vendorplugin.ModelID]vendorplugin.Model {
 	t.Helper()
+	return rankedBoardRows(t, portedModels(t))
+}
+
+func rankedBoardRows(t *testing.T, vendors vendorModels) map[vendorplugin.ModelID]vendorplugin.Model {
+	t.Helper()
 	rows := map[vendorplugin.ModelID]vendorplugin.Model{}
-	for vendor := range portedVendors {
-		plugin, registered := vendorplugin.Default.Lookup(vendor)
-		if !registered {
-			t.Fatalf("vendor %s is not registered in the default registry", vendor)
-		}
-		for _, model := range plugin.Models() {
+	for _, models := range vendors {
+		for _, model := range models {
+			if _, duplicate := rows[model.ID]; duplicate {
+				t.Fatalf("duplicate ranked row %q", model.ID)
+			}
 			rows[model.ID] = model
 		}
 	}
@@ -247,6 +246,9 @@ func portedRows(t *testing.T) map[vendorplugin.ModelID]vendorplugin.Model {
 			}
 			rows[model.ID] = model
 		}
+	}
+	if len(rows) != 67 {
+		t.Fatalf("got %d ranked rows across both homes, want 67", len(rows))
 	}
 	return rows
 }
@@ -284,7 +286,7 @@ func compareBoardFacts(fixture boardFacts, rows map[vendorplugin.ModelID]vendorp
 		}
 		delete(remaining, id)
 
-		if !quotesPolicyRank(*got.Rank, want.PolicyRank) {
+		if got.Rank == nil || !quotesPolicyRank(*got.Rank, want.PolicyRank) {
 			report("model %q quotes no board PolicyRank %d in its rank basis; the score is a bench value and the board's number is the order evidence, so a row that stops quoting it has no source for its place", want.ID, want.PolicyRank)
 		}
 		if string(got.Lifecycle) != want.Lifecycle {
@@ -322,6 +324,9 @@ func compareBoardFacts(fixture boardFacts, rows map[vendorplugin.ModelID]vendorp
 		if boardIDs[id] {
 			report("the board table now holds %q, which this port records as declared here; the row is a ported one and its facts belong in the fixture comparison rather than on that list", id)
 			continue
+		}
+		if !remaining[id] {
+			report("missing declared-here model %q", id)
 		}
 		delete(remaining, id)
 	}

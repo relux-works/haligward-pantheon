@@ -3,8 +3,10 @@ package runtimecatalog_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -511,4 +513,176 @@ func indexIn(values []string, word string) int {
 		}
 	}
 	return -1
+}
+
+func TestOperatorConfigUsesOnlyEffectiveHome(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home ")
+	env := []string{"HOME=" + t.TempDir(), "HALIGWARD_HOME=" + t.TempDir(), "HOME=" + home}
+	dir, gotHome, ok := runtimecatalog.ResolveOperatorConfigDir(env)
+	if !ok || gotHome != home || dir != filepath.Join(home, ".haligward") {
+		t.Fatalf("directory %q, HOME %q, ok %v", dir, gotHome, ok)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(validCatalog), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := runtimecatalog.LoadOperatorModelCatalog(env); err != nil || len(got.Vendors) != 1 {
+		t.Fatalf("effective catalog = %+v, %v", got, err)
+	}
+	for _, empty := range [][]string{nil, {"HALIGWARD_HOME=" + dir}, append(env, "HOME=")} {
+		if dir, home, ok := runtimecatalog.ResolveOperatorConfigDir(empty); ok || dir != "" || home != "" {
+			t.Fatalf("unexpected directory %q / %q", dir, home)
+		}
+		if got, err := runtimecatalog.LoadOperatorModelCatalog(empty); err != nil || len(got.Vendors) != 0 {
+			t.Fatalf("unexpected catalog %+v, %v", got, err)
+		}
+	}
+}
+
+func TestCheckNoLegacyCatalog(t *testing.T) {
+	for _, kind := range []string{"file", "directory", "symlink", "dangling", "bad-parent"} {
+		t.Run(kind, func(t *testing.T) {
+			home := t.TempDir()
+			env := []string{"HOME=" + home}
+			dir := filepath.Join(home, ".curator")
+			if err := runtimecatalog.CheckNoLegacyCatalog(env); err != nil {
+				t.Fatal(err)
+			}
+			if kind == "bad-parent" {
+				if err := os.WriteFile(dir, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := runtimecatalog.CheckNoLegacyCatalog(env); !errors.Is(err, runtimecatalog.ErrReadFailed) {
+					t.Fatalf("legacy stat failure = %v", err)
+				}
+				return
+			}
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, runtimecatalog.CatalogFile)
+			var err error
+			switch kind {
+			case "file":
+				err = os.WriteFile(path, []byte("invalid"), 0o600)
+			case "directory":
+				err = os.Mkdir(path, 0o700)
+			case "symlink":
+				err = os.Symlink(home, path)
+			case "dangling":
+				err = os.Symlink("absent", path)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, loadErr := runtimecatalog.LoadOperatorModelCatalog(env)
+			for _, err := range []error{runtimecatalog.CheckNoLegacyCatalog(env), loadErr} {
+				var r *runtimecatalog.Refusal
+				if !errors.As(err, &r) || r.Kind != runtimecatalog.RefusalConflicting || r.File != runtimecatalog.CatalogFile ||
+					r.Subject != "legacy_curator_catalog_present" || !strings.Contains(err.Error(), "~/.curator/catalog.toml") ||
+					!strings.Contains(err.Error(), "~/.haligward/catalog.toml") || strings.Contains(err.Error(), home) {
+					t.Fatalf("legacy refusal = %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestCatalogContextWindowBounds(t *testing.T) {
+	for _, tc := range []struct {
+		systems, value string
+		want           int
+	}{
+		{`"codex"`, "1", 1}, {`"codex"`, "100_000_000", 100_000_000},
+		{`"codex"`, "100_000_001", 0}, {`"codex"`, "0", 0}, {`"codex"`, "-1", 0},
+		{`"codex"`, "1.0", 0}, {`"codex"`, `"100000"`, 0},
+		{`"claude-code"`, "99_999", 0}, {`"claude-code"`, "100_000", 100_000},
+		{`"claude-code"`, "1_000_000", 1_000_000}, {`"claude-code"`, "1_000_001", 0},
+		{`"codex", "claude-code"`, "99_999", 0},
+	} {
+		t.Run(tc.systems+"/"+tc.value, func(t *testing.T) {
+			body := fmt.Sprintf(`schema_version = 1
+[vendors.openai.models.example]
+systems = [%s]
+aliases = ["short"]
+context_window = %s
+effort = { support = "none" }
+`, tc.systems, tc.value)
+			catalog, err := runtimecatalog.ParseModelCatalog([]byte(body))
+			var vendor vendorplugin.Vendor
+			if err == nil {
+				vendor, err = catalog.Apply(openai.New())
+			}
+			if tc.want == 0 {
+				if refusalKind(err) != runtimecatalog.RefusalMalformed {
+					t.Fatalf("expected malformed window, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, m := range vendor.Models() {
+				if m.OperatorDeclared {
+					ids = append(ids, string(m.ID))
+					if m.ContextWindowTokens != tc.want {
+						t.Fatalf("%s has window %d", m.ID, m.ContextWindowTokens)
+					}
+				}
+			}
+			if !slices.Equal(ids, []string{"example", "short"}) {
+				t.Fatalf("operator models = %v", ids)
+			}
+		})
+	}
+}
+
+func TestCatalogExtensionsStayEffortOnlyAndDeduplicate(t *testing.T) {
+	const extensions = `schema_version = 1
+[vendors.openai.models."gpt-6-astra"]
+effort = {accepts = ["high", "minimal"]}
+[vendors.openai.models.astra]
+effort = {accepts = ["minimal", "low"]}
+`
+	catalog := parse(t, extensions)
+	var vendor vendorplugin.Vendor = openai.New()
+	for range 2 {
+		var err error
+		vendor, err = catalog.Apply(vendor)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	checked := 0
+	for _, m := range vendor.Models() {
+		if m.ID == "astra" || m.ID == "gpt-6-astra" {
+			checked++
+			if !slices.Equal(m.Effort.OperatorAccepts, []string{"minimal"}) || slices.Contains(m.Effort.Vocabulary, "minimal") {
+				t.Fatalf("%s vocabulary drift: %+v", m.ID, m.Effort)
+			}
+		}
+	}
+	if checked != 2 {
+		t.Fatalf("checked %d rows", checked)
+	}
+	if _, err := parse(t, extensions+"context_window = 200000\n").Apply(openai.New()); refusalKind(err) != runtimecatalog.RefusalConflicting {
+		t.Fatalf("context extension: %v", err)
+	}
+}
+
+func TestReservedNoneEffortWordRefused(t *testing.T) {
+	for name, body := range map[string]string{
+		"scale": "schema_version = 1\n[[effort_scale]]\nword = \"NoNe\"\nafter = \"high\"\n",
+		"accepts": "schema_version = 1\n[vendors.openai.models.x]\nsystems = [\"codex\"]\neffort = { support = \"required\", accepts = [\"NoNe\"], recommended = \"high\" }\n",
+		"recommended": "schema_version = 1\n[vendors.openai.models.x]\nsystems = [\"codex\"]\neffort = { support = \"required\", accepts = [\"high\"], recommended = \"none\" }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := runtimecatalog.ParseModelCatalog([]byte(body)); refusalKind(err) != runtimecatalog.RefusalMalformed {
+				t.Fatalf("%s: expected malformed refusal for reserved none word, got %v", name, err)
+			}
+		})
+	}
 }

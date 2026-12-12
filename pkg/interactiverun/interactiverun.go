@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -95,27 +94,59 @@ func Build(ctx context.Context, req Request) (Result, error) {
 		ctx = context.Background()
 	}
 	canonical := agentic.CanonicalSystemID(strings.TrimSpace(req.EnvID))
-	systemID, err := agentic.NormalizeSystemID(canonical)
-	if err != nil {
-		return Result{}, err
-	}
-
-	toolRelease := strings.TrimSpace(req.ToolRelease)
+	systemID, idErr := agentic.NormalizeSystemID(canonical)
 	reg := req.Registry
 	if reg == nil {
-		built, probedRelease, err := defaultRegistryForTarget(ctx, systemID, req.Env)
+		reg = agentic.Default
+	}
+	sys, ok := reg.Lookup(systemID)
+
+	// Validate the entire operator catalog before probing a target, including
+	// for default-model launches and systems without an effort transport.
+	modelID := strings.TrimSpace(req.Model)
+	effort := strings.TrimSpace(req.Effort)
+	if strings.EqualFold(effort, "none") {
+		effort = ""
+	}
+	model := agentic.Model{ID: modelID}
+	if reg == agentic.Default {
+		transport := agentic.EffortTransportNone
+		if ok {
+			transport = sys.Capabilities().EffortTransport
+		}
+		resolved, err := resolveCatalogModel(vendorplugin.Default, systemID, modelID, effort, transport, req.Env)
+		if err != nil {
+			return Result{}, err
+		}
+		model.AliasOf = string(resolved.AliasOf)
+		model.ContextWindowTokens = resolved.ContextWindowTokens
+	}
+
+	if idErr != nil {
+		return Result{}, idErr
+	}
+	if !ok {
+		return Result{}, fmt.Errorf("%w: %s", agentic.ErrUnknownSystem, systemID)
+	}
+
+	effectivePerm, permErr := resolveEffectivePermission(req.PermissionMode, req.Context)
+	if permErr == nil && req.Context != nil && req.Context.Permissions != nil && req.Context.Permissions.Locked && effectivePerm == agentic.PermissionModeYolo {
+		return Result{}, fmt.Errorf("%w: locked to %s", ErrPermissionLocked, req.Context.Permissions.Mode)
+	}
+	toolRelease := strings.TrimSpace(req.ToolRelease)
+	if req.Registry == nil {
+		built, probedRelease, err := defaultRegistryForTarget(ctx, systemID, toolRelease, effectivePerm, req.Env)
 		if err != nil {
 			return Result{}, err
 		}
 		reg = built
-		if toolRelease == "" && probedRelease != "" {
+		sys, ok = reg.Lookup(systemID)
+		if !ok {
+			return Result{}, fmt.Errorf("%w: %s", agentic.ErrUnknownSystem, systemID)
+		}
+		if toolRelease == "" {
 			toolRelease = probedRelease
 		}
-	}
-
-	sys, ok := reg.Lookup(systemID)
-	if !ok {
-		return Result{}, fmt.Errorf("%w: %s", agentic.ErrUnknownSystem, systemID)
 	}
 
 	home := strings.TrimSpace(req.Home)
@@ -123,10 +154,6 @@ func Build(ctx context.Context, req Request) (Result, error) {
 		home = fragmentHome(req.Context)
 	}
 
-	effectivePerm, permErr := resolveEffectivePermission(req.PermissionMode, req.Context)
-	if permErr == nil && req.Context != nil && req.Context.Permissions != nil && req.Context.Permissions.Locked && effectivePerm == agentic.PermissionModeYolo {
-		return Result{}, fmt.Errorf("%w: locked to %s", ErrPermissionLocked, req.Context.Permissions.Mode)
-	}
 	if permErr == nil && effectivePerm == agentic.PermissionModeYolo && toolRelease == "" {
 		if _, canProbe := sys.(agentic.ToolReleaseProber); canProbe {
 			probed, err := agentic.ProbeToolRelease(ctx, sys, req.Env)
@@ -144,16 +171,9 @@ func Build(ctx context.Context, req Request) (Result, error) {
 		launchPerm = agentic.PermissionModeYolo
 	}
 
-	modelID := strings.TrimSpace(req.Model)
-	effort := strings.TrimSpace(req.Effort)
-	if (req.Registry == nil || req.Registry == agentic.Default) && sys.Capabilities().EffortTransport != agentic.EffortTransportNone {
-		if err := validateCatalogEffort(vendorplugin.Default, systemID, modelID, effort, req.Env); err != nil {
-			return Result{}, err
-		}
-	}
 	launchReq := agentic.LaunchRequest{
 		System:             systemID,
-		Model:              agentic.Model{ID: modelID},
+		Model:              model,
 		DefaultModel:       modelID == "",
 		Effort:             effort,
 		Home:               home,
@@ -196,14 +216,24 @@ func Build(ctx context.Context, req Request) (Result, error) {
 	}, nil
 }
 
-func defaultRegistryForTarget(ctx context.Context, target agentic.SystemID, env []string) (*agentic.Registry, string, error) {
+func defaultRegistryForTarget(ctx context.Context, target agentic.SystemID, toolRelease string, effectivePerm agentic.PermissionMode, env []string) (*agentic.Registry, string, error) {
 	reg := agentic.NewRegistry()
 	var agySys agentic.System = agy.New()
 	probedRelease := ""
 	if target == agySys.ID() {
-		rt, err := agy.ProbeRuntime(ctx, env)
-		if err != nil {
-			return nil, "", err
+		var rt agy.Runtime
+		if release := strings.TrimSpace(toolRelease); release != "" && effectivePerm != agentic.PermissionModeYolo {
+			path, err := launchenv.LookPathEffective(env, "agy")
+			if err != nil {
+				return nil, "", errors.Join(agentic.ErrToolReleaseUndetected, fmt.Errorf("agy: resolving the binary: %w", err))
+			}
+			rt = agy.Runtime{Executable: path, Version: release}
+		} else {
+			probed, err := agy.ProbeRuntime(ctx, env)
+			if err != nil {
+				return nil, "", err
+			}
+			rt = probed
 		}
 		agySys = agy.NewWithRuntime(rt)
 		probedRelease = rt.Version
@@ -287,19 +317,14 @@ func computeEnvOverlay(parent, child []string, frag *agentic.CuratorContext) map
 	return overlay
 }
 
-func validateCatalogEffort(reg *vendorplugin.Registry, systemID agentic.SystemID, modelID, effort string, env []string) error {
-	if modelID == "" || effort == "" || reg == nil {
-		return nil
+func resolveCatalogModel(reg *vendorplugin.Registry, systemID agentic.SystemID, modelID, effort string, transport agentic.EffortTransport, env []string) (vendorplugin.Model, error) {
+	if err := runtimecatalog.CheckNoLegacyCatalog(env); err != nil {
+		return vendorplugin.Model{}, err
 	}
-	var opCatalog runtimecatalog.ModelCatalog
-	if homeDir, ok := launchenv.LookupEffective(env, "HOME"); ok && homeDir != "" {
-		loaded, err := runtimecatalog.LoadModelCatalog(filepath.Join(homeDir, ".curator"))
-		if err != nil {
-			return err
-		}
-		opCatalog = loaded
+	opCatalog, err := runtimecatalog.LoadOperatorModelCatalog(env)
+	if err != nil {
+		return vendorplugin.Model{}, err
 	}
-
 	vendorIDs := reg.VendorIDs()
 	vendors := make([]vendorplugin.Vendor, 0, len(vendorIDs))
 	for _, vid := range vendorIDs {
@@ -308,15 +333,25 @@ func validateCatalogEffort(reg *vendorplugin.Registry, systemID agentic.SystemID
 		}
 	}
 	effectiveVendors, err := opCatalog.ApplyAll(vendors)
-	if err != nil {
-		return err
+	if err != nil || modelID == "" {
+		return vendorplugin.Model{}, err
 	}
 
+	var resolved vendorplugin.Model
+	var conflictingMetadata bool
 	hasRequired := false
 	hasNone := false
 	var rejectedRequired vendorplugin.Model
 	inspectModel := func(m vendorplugin.Model) {
 		if string(m.ID) != modelID || !slices.Contains(m.Systems, systemID) {
+			return
+		}
+		if resolved.ID == "" {
+			resolved = m
+		} else if resolved.AliasOf != m.AliasOf || resolved.ContextWindowTokens != m.ContextWindowTokens {
+			conflictingMetadata = true
+		}
+		if effort == "" || transport == agentic.EffortTransportNone {
 			return
 		}
 		if m.Effort.Support == agentic.EffortSupportNone {
@@ -343,13 +378,18 @@ func validateCatalogEffort(reg *vendorplugin.Registry, systemID agentic.SystemID
 	}
 
 	if hasRequired && hasNone {
-		return fmt.Errorf("%w: conflicting catalog effort declarations for model %q under runtime %s", vendorplugin.ErrEffortNotInVocabulary, modelID, systemID)
+		return vendorplugin.Model{}, fmt.Errorf("%w: conflicting catalog effort declarations for model %q under runtime %s", vendorplugin.ErrEffortNotInVocabulary, modelID, systemID)
 	}
 	if rejectedRequired.ID != "" {
 		accepted := make([]string, 0, len(rejectedRequired.Effort.Vocabulary)+len(rejectedRequired.Effort.OperatorAccepts))
 		accepted = append(accepted, rejectedRequired.Effort.Vocabulary...)
 		accepted = append(accepted, rejectedRequired.Effort.OperatorAccepts...)
-		return fmt.Errorf("%w: effort %q is not in %s vocabulary for runtime %s (accepted %v, recommended %q)", vendorplugin.ErrEffortNotInVocabulary, effort, modelID, systemID, accepted, rejectedRequired.Effort.Recommended)
+		return vendorplugin.Model{}, fmt.Errorf("%w: effort %q is not in %s vocabulary for runtime %s (accepted %v, recommended %q)", vendorplugin.ErrEffortNotInVocabulary, effort, modelID, systemID, accepted, rejectedRequired.Effort.Recommended)
 	}
-	return nil
+	if conflictingMetadata {
+		return vendorplugin.Model{}, &runtimecatalog.Refusal{
+			Kind: runtimecatalog.RefusalConflicting, File: runtimecatalog.CatalogFile, Subject: modelID,
+		}
+	}
+	return resolved, nil
 }

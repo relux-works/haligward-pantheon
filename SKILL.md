@@ -2,9 +2,9 @@
 name: agents-management
 description: >
   Spawning and managing heterogeneous agentic systems and the model vendors
-  behind them, through the agents-management Go module and CLI. Use for
+  behind them, through the Haligward Pantheon Go module and CLI. Use for
   agentic-system plugins (claude-code, codex, kimi, qwen-code, gemini-cli,
-  antigravity, muse), vendor plugins (anthropic, openai, alibaba, google),
+  antigravity, muse), vendor plugins (anthropic, openai, alibaba, google, moonshot),
   runtime declarations, per-model reasoning-effort vocabularies, capability
   ranking, general plugin graphs, inference engines, multi-node launch plans
   (argv/env/stdin), provider limit state and
@@ -18,9 +18,9 @@ triggers:
   - агент, спавн, раннтайм, вендор, лимиты, модели, эффорт
 ---
 
-# agents-management
+# Haligward Pantheon
 
-One Go module and one CLI for the question *which agent runs, on which model,
+A standalone Go module and JSON provider CLI for the question *which agent runs, on which model,
 and whether it may launch right now*. It is the spawn plane extracted from
 `skill-project-management`, behind a general plugin graph.
 
@@ -41,6 +41,27 @@ otherwise undetectable. The read path this skill documents does not fork —
 `AvailabilityFor` takes no lock — but a consumer sandboxing process creation
 should know before it wires `providerlimits`, not after.
 
+## Operator model onboarding
+
+Inspect `haligward-pantheon capabilities` for the compiled `model_catalog`.
+It includes runtime-owned Muse models and reads no operator files.
+Use [schema v1](docs/operator-file-schema-v1.md) to add explicit models or
+extend accepted effort words in `~/.haligward/catalog.toml`. Supply the
+operator's `HOME` in the launch environment. A new model may declare
+`context_window` from 1 through 100,000,000 tokens. Claude Code requires
+100,000 through 1,000,000 inclusive and exports the value as
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`. Other harnesses keep it as metadata.
+Use `spec.effort = "none"` to omit effort in a launch specification.
+
+Local bindings use `~/.haligward/runtimes.toml` and `~/.haligward/engines.toml`.
+Move any of these three files from `~/.curator/` to `~/.haligward/` and
+remove the old entries after reconciling existing destinations. A remaining
+legacy entry stops discovery with `legacy_curator_catalog_present` or
+`legacy_curator_config_present`. The separate local-models fallback still
+works. For a compiled availability-only addition, edit
+`pkg/vendorplugin/benchdata/unmeasured_models.json` and run
+`go run ./tools/gen-unmeasured` at the module root.
+
 ## The plugin graph
 
 Every plugin declares `ID`, opaque `Kind`, and dependencies. The registry knows
@@ -53,7 +74,7 @@ A legacy **runtime** remains a declared system/vendor pair under a stable id.
 | Compatibility kind | Package | Plugins |
 | --- | --- | --- |
 | agentic systems | `pkg/agentic` | `claude-code`, `codex`, `kimi`, `qwen-code`, `gemini-cli`, `antigravity`, `muse`, `pi` |
-| model vendors | `pkg/vendorplugin` | `anthropic`, `openai`, `alibaba`, `google`, conditional `local-models` |
+| model vendors | `pkg/vendorplugin` | `anthropic`, `openai`, `alibaba`, `google`, `moonshot`, conditional `local-models` |
 | inference engines | `pkg/inferenceengine` | first extensible kind; concrete engines are consumer-selected |
 | runtimes (declarations) | `pkg/vendorplugin` | `claude`, `codex`, `qwen`, `gemini`, `agy`, `muse` — frozen |
 

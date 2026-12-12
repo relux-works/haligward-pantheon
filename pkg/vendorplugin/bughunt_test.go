@@ -169,6 +169,10 @@ func benchProblems(homeName string, home []vendorplugin.Model, model vendorplugi
 		}
 		return problems // No score or benchmark claim to compare.
 	}
+	if model.Rank == nil {
+		report("missing ranking claim")
+		return problems
+	}
 	var claims []vendorplugin.BughuntClaim
 	for _, evidence := range model.Rank.Basis {
 		if evidence.Source != vendorplugin.BugHuntBenchSource {
@@ -266,10 +270,15 @@ func TestEveryScoreInScopeIsABenchClaim(t *testing.T) {
 	if len(scope) != len(portedVendors)+1 {
 		t.Fatalf("the gate covers %d homes and expects the %d ported vendors plus the muse runtime; a home nobody checked could carry any number", len(scope), len(portedVendors)+1)
 	}
-	rows := 0
+	if err := checkAvailability(availabilityRows(t), compiledVendors(t)); err != nil {
+		t.Fatal(err)
+	}
+	ranked := 0
 	for homeName, home := range scope {
 		for _, model := range home {
-			rows++
+			if model.Rank != nil {
+				ranked++
+			}
 			for _, problem := range benchProblems(homeName, home, model) {
 				t.Error(problem)
 			}
@@ -278,8 +287,8 @@ func TestEveryScoreInScopeIsABenchClaim(t *testing.T) {
 	// The count is stated independently so the gate cannot pass on a scope
 	// that quietly lost a home: 45 source rows plus the declared-here rows of
 	// the vendors and of the vendor-unresolved muse runtime.
-	if want := sourceModelCount + len(declaredHereRows) + len(declaredHereUnresolvedRows) - len(retiredHereRows); rows != want {
-		t.Errorf("the gate walked %d rows and the module declares %d in scope", rows, want)
+	if want := sourceModelCount + len(declaredHereRows) + len(declaredHereUnresolvedRows) - len(retiredHereRows); ranked != want || want != 67 {
+		t.Errorf("the gate walked %d ranked rows, historical projection accounts for %d, want 67", ranked, want)
 	}
 }
 

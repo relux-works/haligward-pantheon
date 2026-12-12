@@ -26,6 +26,7 @@ import (
 	"github.com/relux-works/haligward-pantheon/pkg/harnessvalue"
 	"github.com/relux-works/haligward-pantheon/pkg/interactiverun"
 	"github.com/relux-works/haligward-pantheon/pkg/launchspec"
+	"github.com/relux-works/haligward-pantheon/pkg/runtimecatalog"
 	"github.com/relux-works/haligward-pantheon/pkg/sessiondriver"
 	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
@@ -38,6 +39,7 @@ const (
 
 type apiError struct {
 	Code    string `json:"code"`
+	Subject string `json:"subject,omitempty"`
 	Message string `json:"message"`
 }
 
@@ -170,6 +172,64 @@ func capabilityName(c harnessapi.Capability) string {
 	}
 }
 
+type modelDTO struct {
+	Vendor        vendorplugin.VendorID `json:"vendor"`
+	ID            vendorplugin.ModelID  `json:"id"`
+	AliasOf       vendorplugin.ModelID  `json:"alias_of"`
+	Systems       []agentic.SystemID    `json:"systems"`
+	EffortSupport string                `json:"effort_support"`
+	Vocabulary    []string              `json:"vocabulary"`
+	ContextWindow int                   `json:"context_window"`
+}
+
+type runtimeDTO struct {
+	ID     vendorplugin.RuntimeID `json:"id"`
+	System agentic.SystemID       `json:"system"`
+	Vendor vendorplugin.VendorID  `json:"vendor"`
+	Models []modelDTO             `json:"models"`
+}
+
+type modelCatalogDTO struct {
+	SchemaVersion       int                     `json:"schema_version"`
+	EffortOrder         []string                `json:"effort_order"`
+	Vendors             []vendorplugin.VendorID `json:"vendors"`
+	CompiledModels      []modelDTO              `json:"compiled_models"`
+	RuntimeDeclarations []runtimeDTO            `json:"runtime_declarations"`
+}
+
+func catalogModels(vendor vendorplugin.VendorID, models []vendorplugin.Model) []modelDTO {
+	rows := make([]modelDTO, 0, len(models))
+	for _, model := range models {
+		rows = append(rows, modelDTO{
+			Vendor: vendor, ID: model.ID, AliasOf: model.AliasOf, Systems: model.Systems,
+			EffortSupport: model.Effort.Support.String(), Vocabulary: append([]string{}, model.Effort.Vocabulary...),
+			ContextWindow: model.ContextWindowTokens,
+		})
+	}
+	slices.SortFunc(rows, func(a, b modelDTO) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	return rows
+}
+
+// The registry returns vendors and runtime declarations in ID order. Only
+// vendor-unresolved runtimes carry their own models (for example, Muse).
+func compiledModelCatalog(reg *vendorplugin.Registry) modelCatalogDTO {
+	catalog := modelCatalogDTO{
+		SchemaVersion: 1, EffortOrder: vendorplugin.EffortOrder(), Vendors: reg.VendorIDs(),
+		CompiledModels: []modelDTO{}, RuntimeDeclarations: []runtimeDTO{},
+	}
+	for _, id := range catalog.Vendors {
+		if vendor, ok := reg.Lookup(id); ok {
+			catalog.CompiledModels = append(catalog.CompiledModels, catalogModels(id, vendor.Models())...)
+		}
+	}
+	for _, decl := range reg.RuntimeDeclarations() {
+		catalog.RuntimeDeclarations = append(catalog.RuntimeDeclarations, runtimeDTO{
+			ID: decl.ID, System: decl.System, Vendor: decl.Vendor, Models: catalogModels(decl.Vendor, decl.Models),
+		})
+	}
+	return catalog
+}
+
 func cmdCapabilities(args []string, stdout io.Writer) int {
 	fs := flag.NewFlagSet("capabilities", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -252,6 +312,7 @@ func cmdCapabilities(args []string, stdout io.Writer) int {
 		"managed_home_specs": filteredManaged,
 		"version_windows":    capabilitydrift.SupportWindows(),
 		"session_drivers":    drivers,
+		"model_catalog":      compiledModelCatalog(vendorplugin.Default),
 	})
 }
 
@@ -557,6 +618,17 @@ func cmdLaunchCompile(args []string, stdin io.Reader, stdout io.Writer) int {
 		})
 	}
 	if err != nil {
+		var refusal *runtimecatalog.Refusal
+		if errors.As(err, &refusal) {
+			code := "catalog_" + string(refusal.Kind)
+			if refusal.Kind == runtimecatalog.RefusalConflicting && refusal.Subject == "legacy_curator_catalog_present" {
+				code = refusal.Subject
+			}
+			_ = writeJSON(stdout, errorEnvelope{Protocol: protocolVersion, Error: apiError{
+				Code: code, Subject: refusal.Subject, Message: refusal.Error(),
+			}})
+			return 1
+		}
 		return writeError(stdout, launchErrorCode(err), err.Error(), 1)
 	}
 	outEnv := res.Env

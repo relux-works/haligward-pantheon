@@ -1,5 +1,7 @@
 package benchdata
 
+//go:generate go run ../../../tools/gen-unmeasured -root ../../..
+
 // Model is a data-only declaration consumed by the executable adapters.
 // It contains no registration, validation or launch behavior.
 type Model struct {
