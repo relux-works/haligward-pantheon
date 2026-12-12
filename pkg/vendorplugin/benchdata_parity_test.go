@@ -195,9 +195,9 @@ func TestBenchdataParityWithAdaptersAndPinnedExport(t *testing.T) {
 	for _, id := range []string{"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low"} {
 		fixture.Models = append(fixture.Models, benchdata.RegistryFact{ModelID: id, Efforts: []string{"none"}})
 	}
-	// The current Codex CLI cache adds five availability-only rows. They have
+	// The current Codex CLI cache adds six availability-only rows. They have
 	// effort vocabularies but no benchmark claim, so only registry facts grow.
-	for _, id := range []string{"codex-auto-review", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-reserve"} {
+	for _, id := range []string{"codex-auto-review", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-reserve"} {
 		fixture.Models = append(fixture.Models, benchdata.RegistryFact{ModelID: id, Efforts: []string{"high", "low", "max", "medium", "xhigh"}})
 	}
 	sort.Slice(fixture.Models, func(i, j int) bool { return fixture.Models[i].ModelID < fixture.Models[j].ModelID })
@@ -216,7 +216,7 @@ func TestBenchdataParityWithAdaptersAndPinnedExport(t *testing.T) {
 	if len(rows) != 68 || len(keys) != 68 || counts["measured"] != 12 || counts["interpolated"] != 55 || counts["cost"] != 1 {
 		t.Fatalf("claim counts: %d rows, %d keys, %v", len(rows), len(keys), counts)
 	}
-	if len(facts) != 77 {
+	if len(facts) != 78 {
 		t.Fatalf("registry count: %d", len(facts))
 	}
 	// Measured aliases retain shared source origins and remain separate keys.
@@ -227,7 +227,7 @@ func TestBenchdataParityWithAdaptersAndPinnedExport(t *testing.T) {
 	if origins["astra:0"] != origins["gpt-6-astra:0"] || origins["muse-spark:0"] != origins["muse-spark-1.3-contributor:0"] {
 		t.Fatal("alias source origin drift")
 	}
-	t.Logf("parity: %d distinct keys; %d measured / %d interpolated / %d cost; %d registry facts; adapters and historical fixture plus five Argon, two haiku-5-5, three muse-wonder and five current Codex catalog rows agree", len(keys), counts["measured"], counts["interpolated"], counts["cost"], len(facts))
+	t.Logf("parity: %d distinct keys; %d measured / %d interpolated / %d cost; %d registry facts; adapters and historical fixture plus five Argon, two haiku-5-5, three muse-wonder and six current Codex catalog rows agree", len(keys), counts["measured"], counts["interpolated"], counts["cost"], len(facts))
 }
 
 func TestBenchdataParityRejectsDropDuplicateAndFieldDrift(t *testing.T) {

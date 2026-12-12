@@ -93,9 +93,9 @@ var declaredHereRows = map[vendorplugin.ModelID]vendorplugin.VendorID{
 	"gpt-6-sol":             "openai",
 	// gpt-6.1-sol, read off codex-cli 0.159.0 on 2026-09-29; `sol` moved to it.
 	"gpt-6.1-sol": "openai",
-	// Catalog-only availability rows first read from codex-cli 0.167.0 on
-	// 2026-11-24; their evidence now cites the codex-cli 0.174.0 read of
-	// 2026-12-05.
+	// Catalog-only availability rows read from models_cache.json; their
+	// evidence now cites the codex-cli 0.177.3 read of 2026-12-12.
+	"gpt-6.3-astra":     "openai",
 	"gpt-6.2-sol":       "openai",
 	"gpt-6.2-astra":     "openai",
 	"gpt-6.1-terra":     "openai",
@@ -193,7 +193,7 @@ const googleNeonCatalogEvidence = "Google Antigravity model catalog " +
 // declaredHereUnmeasuredCatalogEvidence pins the source accepted for
 // availability-only rows that come from a model catalog rather than a probe.
 var declaredHereUnmeasuredCatalogEvidence = map[vendorplugin.VendorID]string{
-	"openai": "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)",
+	"openai": "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)",
 	"google": googleNeonCatalogEvidence,
 }
 
@@ -386,23 +386,25 @@ func TestTheDeclaredHereEvidenceRuleFiresOnABasisThatKeepsTheToken(t *testing.T)
 }
 
 func TestUnmeasuredOpenAIRowsRequireExactCurrentCatalogEvidence(t *testing.T) {
-	const id vendorplugin.ModelID = "gpt-6.2-sol"
-	model, declared := declaredHereModel(t, id)
-	if !declared || model.Unmeasured == nil {
-		t.Fatalf("vendor %s no longer declares %q as unmeasured", declaredHereRows[id], id)
-	}
+	for _, id := range []vendorplugin.ModelID{"gpt-6.3-astra", "gpt-6.2-sol"} {
+		model, declared := declaredHereModel(t, id)
+		if !declared || model.Unmeasured == nil {
+			t.Fatalf("vendor %s no longer declares %q as unmeasured", declaredHereRows[id], id)
+		}
 
-	for _, source := range []string{
-		"somebody's recollection",
-		"OpenAI Codex CLI models_cache.json (codex-cli 0.166.0, read 2026-11-23)",
-	} {
-		t.Run(source, func(t *testing.T) {
-			mutant := model
-			claim := *model.Unmeasured
-			claim.Source = source
-			mutant.Unmeasured = &claim
-			requireReport(t, declaredHereEvidenceProblems(id, mutant), "lacks attributed probe or current catalog evidence")
-		})
+		for _, source := range []string{
+			"somebody's recollection",
+			"OpenAI Codex CLI models_cache.json (codex-cli 0.166.0, read 2026-11-23)",
+			"OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)",
+		} {
+			t.Run(string(id)+"/"+source, func(t *testing.T) {
+				mutant := model
+				claim := *model.Unmeasured
+				claim.Source = source
+				mutant.Unmeasured = &claim
+				requireReport(t, declaredHereEvidenceProblems(id, mutant), "lacks attributed probe or current catalog evidence")
+			})
+		}
 	}
 }
 

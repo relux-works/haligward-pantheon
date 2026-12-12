@@ -235,6 +235,89 @@ func TestLaunchCompileDoesNotLeakParentEnvSecrets(t *testing.T) {
 	}
 }
 
+func TestLaunchCompileGPT63AstraEffortsAndRefusals(t *testing.T) {
+	binDir := t.TempDir()
+	fakeCodex := filepath.Join(binDir, "codex")
+	if err := os.WriteFile(fakeCodex, []byte("#!/bin/sh\necho codex-cli 0.177.3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PATH", binDir+":/usr/bin:/bin")
+
+	for _, tc := range []struct {
+		name       string
+		effort     string
+		wantEffort string
+	}{
+		{name: "xhigh", effort: "xhigh", wantEffort: "xhigh"},
+		{name: "max", effort: "max", wantEffort: "max"},
+		{name: "omitted_preserves_native_default", effort: "", wantEffort: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errBuf bytes.Buffer
+			req := fmt.Sprintf(`{
+				"spec": {
+					"version": "launch-spec/v1",
+					"seat": "lead-1",
+					"harness": "codex",
+					"model": "gpt-6.3-astra",
+					"effort": %q,
+					"permissions": "native",
+					"cwd": "/tmp/work"
+				},
+				"home": %q,
+				"tool_release": "0.177.3"
+			}`, tc.effort, t.TempDir())
+			code := run([]string{"launch-compile"}, strings.NewReader(req), &out, &errBuf)
+			if code != 0 {
+				t.Fatalf("launch-compile gpt-6.3-astra (%s) failed: code=%d out=%s err=%s", tc.name, code, out.String(), errBuf.String())
+			}
+			var resp struct {
+				Argv []string `json:"argv"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+				t.Fatalf("unmarshal response: %v", err)
+			}
+			argv := strings.Join(resp.Argv, " ")
+			if !strings.Contains(argv, "-m gpt-6.3-astra") {
+				t.Fatalf("unexpected argv for %s (missing model): %v", tc.name, resp.Argv)
+			}
+			if tc.wantEffort != "" && !strings.Contains(argv, `model_reasoning_effort="`+tc.wantEffort+`"`) {
+				t.Fatalf("unexpected argv for %s (missing effort %q): %v", tc.name, tc.wantEffort, resp.Argv)
+			}
+			if tc.wantEffort == "" && strings.Contains(argv, "model_reasoning_effort") {
+				t.Fatalf("omitted effort unexpectedly injected model_reasoning_effort: %v", resp.Argv)
+			}
+		})
+	}
+
+	for _, badEffort := range []string{"persistent", "ultra", "bogus"} {
+		t.Run("refuse_"+badEffort, func(t *testing.T) {
+			var out, errBuf bytes.Buffer
+			req := fmt.Sprintf(`{
+				"spec": {
+					"version": "launch-spec/v1",
+					"seat": "lead-1",
+					"harness": "codex",
+					"model": "gpt-6.3-astra",
+					"effort": %q,
+					"permissions": "native",
+					"cwd": "/tmp/work"
+				},
+				"home": %q,
+				"tool_release": "0.177.3"
+			}`, badEffort, t.TempDir())
+			code := run([]string{"launch-compile"}, strings.NewReader(req), &out, &errBuf)
+			if code != 1 || !strings.Contains(out.String(), `"code":"effort_not_in_vocabulary"`) {
+				t.Fatalf("expected exit 1 + effort_not_in_vocabulary for effort=%q, got code=%d out=%s", badEffort, code, out.String())
+			}
+			if strings.Contains(out.String(), `"argv"`) {
+				t.Fatalf("refused effort=%q leaked argv: %s", badEffort, out.String())
+			}
+		})
+	}
+}
+
 func TestDriverNDJSONClaudeAndNegative(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	stdin := strings.Join([]string{

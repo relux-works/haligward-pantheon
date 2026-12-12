@@ -11,8 +11,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/relux-works/haligward-pantheon/internal/launchenv"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/agy"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/claude"
@@ -22,6 +25,14 @@ import (
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/pi"
 	"github.com/relux-works/haligward-pantheon/pkg/agentic/systems/pinative"
 	"github.com/relux-works/haligward-pantheon/pkg/capabilitydrift"
+	"github.com/relux-works/haligward-pantheon/pkg/runtimecatalog"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
+
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/alibaba"
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/anthropic"
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/google"
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/moonshot"
+	_ "github.com/relux-works/haligward-pantheon/pkg/vendorplugin/vendors/openai"
 )
 
 // Request describes a harness-neutral interactive launch to plan via Pantheon.
@@ -134,11 +145,17 @@ func Build(ctx context.Context, req Request) (Result, error) {
 	}
 
 	modelID := strings.TrimSpace(req.Model)
+	effort := strings.TrimSpace(req.Effort)
+	if (req.Registry == nil || req.Registry == agentic.Default) && sys.Capabilities().EffortTransport != agentic.EffortTransportNone {
+		if err := validateCatalogEffort(vendorplugin.Default, systemID, modelID, effort, req.Env); err != nil {
+			return Result{}, err
+		}
+	}
 	launchReq := agentic.LaunchRequest{
 		System:             systemID,
 		Model:              agentic.Model{ID: modelID},
 		DefaultModel:       modelID == "",
-		Effort:             strings.TrimSpace(req.Effort),
+		Effort:             effort,
 		Home:               home,
 		WorkDir:            strings.TrimSpace(req.WorkDir),
 		PermissionMode:     launchPerm,
@@ -268,4 +285,71 @@ func computeEnvOverlay(parent, child []string, frag *agentic.CuratorContext) map
 		}
 	}
 	return overlay
+}
+
+func validateCatalogEffort(reg *vendorplugin.Registry, systemID agentic.SystemID, modelID, effort string, env []string) error {
+	if modelID == "" || effort == "" || reg == nil {
+		return nil
+	}
+	var opCatalog runtimecatalog.ModelCatalog
+	if homeDir, ok := launchenv.LookupEffective(env, "HOME"); ok && homeDir != "" {
+		loaded, err := runtimecatalog.LoadModelCatalog(filepath.Join(homeDir, ".curator"))
+		if err != nil {
+			return err
+		}
+		opCatalog = loaded
+	}
+
+	vendorIDs := reg.VendorIDs()
+	vendors := make([]vendorplugin.Vendor, 0, len(vendorIDs))
+	for _, vid := range vendorIDs {
+		if v, ok := reg.Lookup(vid); ok {
+			vendors = append(vendors, v)
+		}
+	}
+	effectiveVendors, err := opCatalog.ApplyAll(vendors)
+	if err != nil {
+		return err
+	}
+
+	hasRequired := false
+	hasNone := false
+	var rejectedRequired vendorplugin.Model
+	inspectModel := func(m vendorplugin.Model) {
+		if string(m.ID) != modelID || !slices.Contains(m.Systems, systemID) {
+			return
+		}
+		if m.Effort.Support == agentic.EffortSupportNone {
+			hasNone = true
+			return
+		}
+		if m.Effort.Support == agentic.EffortSupportRequired {
+			hasRequired = true
+			if !m.Effort.Accepts(effort) && rejectedRequired.ID == "" {
+				rejectedRequired = m
+			}
+		}
+	}
+
+	for _, effective := range effectiveVendors {
+		for _, m := range effective.Models() {
+			inspectModel(m)
+		}
+	}
+	for _, decl := range reg.RuntimeDeclarations() {
+		for _, m := range decl.Models {
+			inspectModel(m)
+		}
+	}
+
+	if hasRequired && hasNone {
+		return fmt.Errorf("%w: conflicting catalog effort declarations for model %q under runtime %s", vendorplugin.ErrEffortNotInVocabulary, modelID, systemID)
+	}
+	if rejectedRequired.ID != "" {
+		accepted := make([]string, 0, len(rejectedRequired.Effort.Vocabulary)+len(rejectedRequired.Effort.OperatorAccepts))
+		accepted = append(accepted, rejectedRequired.Effort.Vocabulary...)
+		accepted = append(accepted, rejectedRequired.Effort.OperatorAccepts...)
+		return fmt.Errorf("%w: effort %q is not in %s vocabulary for runtime %s (accepted %v, recommended %q)", vendorplugin.ErrEffortNotInVocabulary, effort, modelID, systemID, accepted, rejectedRequired.Effort.Recommended)
+	}
+	return nil
 }

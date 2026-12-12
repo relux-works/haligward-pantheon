@@ -27,6 +27,7 @@ import (
 	"github.com/relux-works/haligward-pantheon/pkg/interactiverun"
 	"github.com/relux-works/haligward-pantheon/pkg/launchspec"
 	"github.com/relux-works/haligward-pantheon/pkg/sessiondriver"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 const (
@@ -645,6 +646,8 @@ func launchErrorCode(err error) string {
 		return "effort_not_transportable"
 	case errors.Is(err, agentic.ErrEffortMissing):
 		return "effort_missing"
+	case errors.Is(err, vendorplugin.ErrEffortNotInVocabulary):
+		return "effort_not_in_vocabulary"
 	case errors.Is(err, launchspec.ErrInvalidSpec):
 		return "invalid_launch_spec"
 	case errors.Is(err, launchspec.ErrInvalidSeat):

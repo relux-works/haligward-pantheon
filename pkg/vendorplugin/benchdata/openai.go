@@ -158,24 +158,27 @@ const openaiCodexCatalogGPT61 = "the OpenAI Codex CLI model catalog, read with `
 // openaiCodexCatalogCurrent is the current Codex CLI model-cache read. Its
 // catalog-only rows below carry availability evidence, not benchmark claims.
 //
-// At codex-cli 0.174.0 on 2026-12-05 the cache lists gpt-6.2-sol (priority 1,
-// context_window 500000), gpt-6.2-astra (2, 272000), gpt-6.1-terra (3, 500000),
-// gpt-reserve (4, hidden), gpt-6.1-sol (5, now 500000), gpt-6-astra (6),
-// gpt-6-sol (7), gpt-6-luna (8), gpt-5.6-sol (9, hidden, retiring 2026-12-23
-// with upgrade gpt-6.2-sol), gpt-5.6-terra (10, hidden, retiring 2026-12-23
-// with upgrade gpt-6.1-terra), gpt-5.6-luna (11) and codex-auto-review (12,
-// hidden). Every row states max_context_window 872000.
-const openaiCodexCatalogCurrent = "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)"
+// At codex-cli 0.177.3 on 2026-12-12 the cache lists gpt-6.3-astra (priority 1,
+// context_window 272000, default_reasoning_level medium), gpt-6.2-sol (2,
+// 500000), gpt-6.2-astra (3, 272000), gpt-reserve (4, hidden), gpt-6.1-terra
+// (5, 500000), gpt-6.1-sol (6, 500000), gpt-6-astra (7), gpt-6-sol (8),
+// gpt-6-luna (9), gpt-5.6-sol (10, hidden), gpt-5.6-terra (11, hidden),
+// gpt-5.6-luna (12) and codex-auto-review (13, hidden). Every row states
+// max_context_window 872000.
+const openaiCodexCatalogCurrent = "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)"
 
 // The cache default is recorded in the evidence and as Effort.Recommended.
 // resolveEffort applies that recommendation when an unmeasured row omits
-// effort. The cache also lists `ultra` for the three current explicit-ID rows
-// (and for several ranked rows); module policy excludes it from the accepted
-// vocabulary because it is a delegation mode.
+// effort. The cache also lists `ultra` for the current explicit-ID rows (and
+// several ranked rows), plus `persistent` on `gpt-6.3-astra`; module policy
+// excludes both from the accepted ordered reasoning-depth vocabulary because
+// `ultra` is a sub-agent delegation mode and `persistent` is a 24-hour
+// persistent turn-budget autonomous mode (`persistent_turn_budget` /
+// `persistent_instructions`), not a reasoning-depth step on minimal..max.
 func openaiUnmeasuredFromCurrentCatalog(id, defaultEffort string, contextWindow int, supportedEfforts string) *UnmeasuredClaim {
 	return &UnmeasuredClaim{
 		Kind:   "unmeasured",
-		AsOf:   "2026-12-05",
+		AsOf:   "2026-12-12",
 		Source: openaiCodexCatalogCurrent,
 		Observation: "models_cache.json lists " + id + " with default_reasoning_level \"" + defaultEffort +
 			"\", context_window " + strconv.Itoa(contextWindow) +
@@ -448,6 +451,15 @@ var openaiModels = []Model{
 		// window is a presentation fact: the rank and its evidence above are
 		// unchanged, and the `sol` alias mirrors this value.
 		ContextWindowTokens: openaiSol61ContextWindowTokens,
+		Systems:             []string{"codex"},
+	},
+	{
+		ID:                  "gpt-6.3-astra",
+		Description:         "Current Codex model; availability is recorded, but capability has not been measured or ranked",
+		Unmeasured:          openaiUnmeasuredFromCurrentCatalog("gpt-6.3-astra", "medium", 272_000, "low, medium, high, xhigh, max, ultra, persistent"),
+		Lifecycle:           LifecycleCurrent,
+		Effort:              openaiEffortRequired("medium", []string{"low", "medium", "high", "xhigh", "max"}),
+		ContextWindowTokens: 272_000,
 		Systems:             []string{"codex"},
 	},
 	{

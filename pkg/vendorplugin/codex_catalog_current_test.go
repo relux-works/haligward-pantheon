@@ -24,6 +24,7 @@ func TestCurrentCodexCatalogRowsResolveThroughCodexCLI(t *testing.T) {
 		contextWindow int
 		unmeasured    bool
 	}{
+		{"gpt-6.3-astra", "medium", 272_000, true},
 		{"gpt-6.2-sol", "low", 500_000, true},
 		{"gpt-6.2-astra", "low", 272_000, true},
 		{"gpt-6.1-terra", "low", 500_000, true},
@@ -92,7 +93,7 @@ func TestCurrentCodexCatalogRowsResolveThroughCodexCLI(t *testing.T) {
 				t.Fatalf("catalog-only row %q has rank/measurement claims: rank=%+v unmeasured=%+v", tc.model, model.Rank, model.Unmeasured)
 			}
 			if tc.unmeasured {
-				if model.Unmeasured.Kind != vendorplugin.UnmeasuredClaimKind || model.Unmeasured.AsOf != "2026-12-05" || model.Unmeasured.Source != "OpenAI Codex CLI models_cache.json (codex-cli 0.174.0, read 2026-12-05)" {
+				if model.Unmeasured.Kind != vendorplugin.UnmeasuredClaimKind || model.Unmeasured.AsOf != "2026-12-12" || model.Unmeasured.Source != "OpenAI Codex CLI models_cache.json (codex-cli 0.177.3, read 2026-12-12)" {
 					t.Fatalf("catalog provenance = %+v, want the current Codex CLI model-cache read", model.Unmeasured)
 				}
 				for _, want := range []string{
@@ -119,6 +120,7 @@ func TestCurrentCodexCatalogRowsUseDeclaredDefaultWhenEffortOmitted(t *testing.T
 		model  vendorplugin.ModelID
 		effort string
 	}{
+		{"gpt-6.3-astra", "medium"},
 		{"gpt-6.2-sol", "low"},
 		{"gpt-6.2-astra", "low"},
 		{"gpt-6.1-terra", "low"},
@@ -158,10 +160,12 @@ func TestRankedCodexNeighborStillRequiresExplicitEffort(t *testing.T) {
 	}
 }
 
-// The cache lists ultra for these models, but the module's accepted effort
-// vocabulary excludes it because ultra is a delegation mode.
+// The cache lists ultra for these models (and persistent for gpt-6.3-astra),
+// but the module's accepted ordered reasoning-depth vocabulary excludes both
+// because ultra is a delegation mode and persistent is a 24-hour persistent
+// turn-budget autonomous mode.
 func TestCurrentCodexCatalogRowsRefuseUltraEffort(t *testing.T) {
-	for _, model := range []vendorplugin.ModelID{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"} {
+	for _, model := range []vendorplugin.ModelID{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"} {
 		t.Run(string(model), func(t *testing.T) {
 			req := vendorCuratorRequest(t, curatorVendorCase{
 				runtime: "codex", model: model, environment: "codex_cli", homeVariable: "CODEX_HOME",
@@ -173,6 +177,39 @@ func TestCurrentCodexCatalogRowsRefuseUltraEffort(t *testing.T) {
 			}
 			if !reflect.DeepEqual(result, vendorplugin.BuildLaunchResult{}) {
 				t.Fatalf("unsupported-effort refusal returned a partial plan: %+v", result)
+			}
+		})
+	}
+}
+
+func TestCurrentCodexCatalogRowsRefusePersistentEffort(t *testing.T) {
+	for _, mode := range []agentic.LaunchMode{agentic.LaunchModeExec, agentic.LaunchModeInteractive} {
+		t.Run(mode.String(), func(t *testing.T) {
+			// Positive control on 0.177.3: max and xhigh plan cleanly before asserting persistent refuses.
+			for _, okEffort := range []string{"xhigh", "max"} {
+				okReq := codexExecRequest(t, "gpt-6.3-astra", okEffort, codex0177)
+				if mode == agentic.LaunchModeInteractive {
+					okReq = codexCurrentRequest(t, "gpt-6.3-astra", okEffort, codex0177)
+				}
+				okRes, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, okReq, mode)
+				if err != nil {
+					t.Fatalf("positive control (gpt-6.3-astra, effort=%s, mode=%s, release=%s): %v", okEffort, mode, codex0177, err)
+				}
+				if !argvPair(okRes.Plan.Argv, "-m", "gpt-6.3-astra") || !argvPair(okRes.Plan.Argv, "-c", `model_reasoning_effort="`+okEffort+`"`) {
+					t.Fatalf("positive control argv = %v, want -m gpt-6.3-astra and effort %s", okRes.Plan.Argv, okEffort)
+				}
+			}
+
+			req := codexExecRequest(t, "gpt-6.3-astra", "persistent", codex0177)
+			if mode == agentic.LaunchModeInteractive {
+				req = codexCurrentRequest(t, "gpt-6.3-astra", "persistent", codex0177)
+			}
+			result, err := vendorplugin.BuildLaunchWithEnvironment(context.Background(), vendorplugin.Default, req, mode)
+			if !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) {
+				t.Fatalf("BuildLaunchWithEnvironment(gpt-6.3-astra, effort=persistent, mode=%s) error = %v, want ErrEffortNotInVocabulary", mode, err)
+			}
+			if !reflect.DeepEqual(result, vendorplugin.BuildLaunchResult{}) {
+				t.Fatalf("persistent refusal returned a partial plan: %+v", result)
 			}
 		})
 	}
@@ -194,14 +231,19 @@ func TestUnknownCodexCatalogModelStillRefuses(t *testing.T) {
 	}
 }
 
-// codex0174 is the Codex CLI release whose models_cache.json the current
-// catalog rows cite (codex-cli 0.174.0, read 2026-12-05).
-const codex0174 = "0.174.0"
+// codex0174 is the exact-release Codex CLI baseline, and codex0177 is the
+// release whose models_cache.json the current catalog rows cite (codex-cli
+// 0.177.3, read 2026-12-12).
+const (
+	codex0174 = "0.174.0"
+	codex0177 = "0.177.3"
+)
 
-// currentCodexExplicitIDRows are the rows the 0.174.0 cache lists at
-// priorities 1..3. This module admits them by exact id only: availability
-// evidence, no rank, never an alias and never an alias target.
-var currentCodexExplicitIDRows = []vendorplugin.ModelID{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}
+// currentCodexExplicitIDRows are the visible current rows in the 0.177.3 cache
+// (gpt-6.3-astra, gpt-6.2-sol, gpt-6.2-astra, gpt-6.1-terra). This module
+// admits them by exact id only: availability evidence, no rank, never an alias
+// and never an alias target.
+var currentCodexExplicitIDRows = []vendorplugin.ModelID{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}
 
 // codexCurrentRequest is an interactive codex_cli request for model at effort
 // on release under yolo, so the release's permission row is consulted. The
@@ -234,7 +276,7 @@ func codexExecRequest(t *testing.T, model vendorplugin.ModelID, effort, release 
 // model is executed and no capability is claimed.
 func TestCurrentCodexExplicitIDRowsPlanOn0174AtProbedEfforts(t *testing.T) {
 	for _, model := range currentCodexExplicitIDRows {
-		for _, effort := range []string{"xhigh", "high", "low"} {
+		for _, effort := range []string{"max", "xhigh", "high", "low"} {
 			t.Run(string(model)+"/"+effort, func(t *testing.T) {
 				for _, mode := range []agentic.LaunchMode{agentic.LaunchModeExec, agentic.LaunchModeInteractive} {
 					req := codexCurrentRequest(t, model, effort, codex0174)

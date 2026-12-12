@@ -1582,16 +1582,20 @@ an alias tying its own identity records nothing about two models. It is also
 why its rank rests on a SECOND catalog read, quoted for what the catalog does
 NOT contain rather than for what it does.
 
-`gpt-6.2-sol` (500000-token window), `gpt-6.2-astra` (272000) and
-`gpt-6.1-terra` (500000) are current Codex rows admitted by exact id only. They
-rest on the codex-cli 0.174.0 `models_cache.json` read of 2026-12-05, which
-lists them at picker priorities 1 to 3. Each is `Unmeasured`: it carries
-availability evidence and no rank, never enters the lineup, and is neither an
-alias nor an alias target, so `astra` → `gpt-6-astra` and `sol` → `gpt-6.1-sol`
-are unchanged. Each accepts `low` to `max`, uses the cache default `low` when
-an explicit request omits effort, and refuses the cache's `ultra`. The same
-read states a 500000-token window for `gpt-6.1-sol`, so that row and its `sol`
-alias moved from 272000 to 500000; their rank is unchanged.
+`gpt-6.3-astra` (272000-token window, default `medium`), `gpt-6.2-sol`
+(500000, default `low`), `gpt-6.2-astra` (272000, default `low`) and
+`gpt-6.1-terra` (500000, default `low`) are current Codex rows admitted by exact
+id only. They rest on the codex-cli 0.177.3 `models_cache.json` read of
+2026-12-12, which lists them at visible picker priorities 1, 2, 3 and 5. Each is
+`Unmeasured`: it carries availability evidence and no rank, never enters the
+lineup, and is neither an alias nor an alias target, so `astra` → `gpt-6-astra`
+and `sol` → `gpt-6.1-sol` are unchanged. Each accepts `low` to `max`, uses its
+cache default when an explicit request omits effort, and refuses both the
+cache's `ultra` (sub-agent delegation mode) and `persistent` (24-hour persistent
+turn-budget autonomous mode on `gpt-6.3-astra`) because neither is a
+reasoning-depth step on the ordered `minimal..max` scale. The earlier 0.174.0
+read moved `gpt-6.1-sol` and its `sol` alias from 272000 to 500000 (unchanged in
+the 0.177.3 read); their rank is unchanged.
 
 ### Alias identity resolution
 

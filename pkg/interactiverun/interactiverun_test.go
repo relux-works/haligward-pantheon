@@ -11,6 +11,7 @@ import (
 
 	"github.com/relux-works/haligward-pantheon/pkg/agentic"
 	"github.com/relux-works/haligward-pantheon/pkg/interactiverun"
+	"github.com/relux-works/haligward-pantheon/pkg/vendorplugin"
 )
 
 func writeStubBinaries(t *testing.T) (string, []string) {
@@ -221,7 +222,7 @@ func TestBuildInteractiveRunAcrossHarnesses(t *testing.T) {
 }
 
 func TestBuildInteractiveRunRefusals(t *testing.T) {
-	_, env := writeStubBinaries(t)
+	binDir, env := writeStubBinaries(t)
 	ctx := context.Background()
 
 	t.Run("unknown-system", func(t *testing.T) {
@@ -302,6 +303,92 @@ func TestBuildInteractiveRunRefusals(t *testing.T) {
 		})
 		if !errors.Is(err, interactiverun.ErrPermissionLocked) {
 			t.Fatalf("err = %v, want ErrPermissionLocked", err)
+		}
+	})
+
+	t.Run("gpt-6.3-astra-effort-validation-and-unknown-passthrough", func(t *testing.T) {
+		for _, okEffort := range []string{"xhigh", "max"} {
+			res, err := interactiverun.Build(ctx, interactiverun.Request{
+				EnvID:   "codex_cli",
+				WorkDir: "/work/repo",
+				Model:   "gpt-6.3-astra",
+				Effort:  okEffort,
+				Env:     env,
+			})
+			if err != nil {
+				t.Fatalf("gpt-6.3-astra effort=%q: %v", okEffort, err)
+			}
+			want := []string{"-m", "gpt-6.3-astra", "-c", `model_reasoning_effort="` + okEffort + `"`}
+			if !slices.Equal(res.Argv, want) {
+				t.Fatalf("gpt-6.3-astra effort=%q argv=%v, want %v", okEffort, res.Argv, want)
+			}
+		}
+		for _, badEffort := range []string{"persistent", "ultra", "bogus"} {
+			res, err := interactiverun.Build(ctx, interactiverun.Request{
+				EnvID:   "codex_cli",
+				WorkDir: "/work/repo",
+				Model:   "gpt-6.3-astra",
+				Effort:  badEffort,
+				Env:     env,
+			})
+			if !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) || len(res.Argv) != 0 {
+				t.Fatalf("gpt-6.3-astra effort=%q: res=%+v err=%v, want ErrEffortNotInVocabulary and empty argv", badEffort, res, err)
+			}
+			for _, token := range []string{"gpt-6.3-astra", "codex", "medium"} {
+				if !strings.Contains(err.Error(), token) {
+					t.Fatalf("refusal diagnostic %q missing required token %q", err.Error(), token)
+				}
+			}
+		}
+		// Explicitly passing agentic.Default must still enforce catalog effort validation.
+		if res, err := interactiverun.Build(ctx, interactiverun.Request{
+			EnvID:    "codex_cli",
+			WorkDir:  "/work/repo",
+			Model:    "gpt-6.3-astra",
+			Effort:   "persistent",
+			Registry: agentic.Default,
+			Env:      env,
+		}); !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) || len(res.Argv) != 0 {
+			t.Fatalf("agentic.Default bypass: res=%+v err=%v, want ErrEffortNotInVocabulary", res, err)
+		}
+		// Operator catalog.toml effort extension on an existing model is honored.
+		opHome := t.TempDir()
+		curatorDir := filepath.Join(opHome, ".curator")
+		if err := os.MkdirAll(curatorDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		catalogTOML := "schema_version = 1\n\n[vendors.openai.models.\"gpt-6-astra\"]\neffort = { accepts = [\"minimal\"] }\n"
+		if err := os.WriteFile(filepath.Join(curatorDir, "catalog.toml"), []byte(catalogTOML), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		opEnv := []string{"HOME=" + opHome, "PATH=" + binDir}
+		if res, err := interactiverun.Build(ctx, interactiverun.Request{
+			EnvID:   "codex_cli",
+			WorkDir: "/work/repo",
+			Model:   "gpt-6-astra",
+			Effort:  "minimal",
+			Env:     opEnv,
+		}); err != nil || !slices.Equal(res.Argv, []string{"-m", "gpt-6-astra", "-c", `model_reasoning_effort="minimal"`}) {
+			t.Fatalf("operator catalog effort extension failed: res=%+v err=%v", res, err)
+		}
+		if res, err := interactiverun.Build(ctx, interactiverun.Request{
+			EnvID:   "codex_cli",
+			WorkDir: "/work/repo",
+			Model:   "gpt-6-astra",
+			Effort:  "persistent",
+			Env:     opEnv,
+		}); !errors.Is(err, vendorplugin.ErrEffortNotInVocabulary) || len(res.Argv) != 0 {
+			t.Fatalf("operator catalog should still refuse undeclared effort: res=%+v err=%v", res, err)
+		}
+		// Operator-declared future model not yet in compiled catalog still passes through.
+		if res, err := interactiverun.Build(ctx, interactiverun.Request{
+			EnvID:   "codex_cli",
+			WorkDir: "/work/repo",
+			Model:   "gpt-9.9-future",
+			Effort:  "high",
+			Env:     env,
+		}); err != nil || !slices.Equal(res.Argv, []string{"-m", "gpt-9.9-future", "-c", `model_reasoning_effort="high"`}) {
+			t.Fatalf("future model passthrough failed: res=%+v err=%v", res, err)
 		}
 	})
 }

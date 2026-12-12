@@ -143,21 +143,26 @@ became `.Score`; the total order is derived by `vendorplugin.Lineup`):
 | Validate observed engine facts before launch | `vendorplugin.BuildLaunch(ctx, registry, request, mode)` invokes the package-owned engine source before `Spawn`/`Preflight`; `inferenceengine.ValidateReadings` is schema-only and cannot install evidence |
 | May it launch right now? | `providerlimits.Store.AvailabilityFor(VerdictQuery{…})` → `vendorplugin.Availability` |
 
-### Current Codex models (codex-cli 0.174.0, read 2026-12-05)
+### Current Codex models (codex-cli 0.177.3, read 2026-12-12)
 
 | Model id | Kind | Context window | Effort (default) |
 | --- | --- | --: | --- |
+| `gpt-6.3-astra` | explicit id, `Unmeasured` | 272000 | `low`..`max` (`medium`) |
 | `gpt-6.2-sol` | explicit id, `Unmeasured` | 500000 | `low`..`max` (`low`) |
 | `gpt-6.2-astra` | explicit id, `Unmeasured` | 272000 | `low`..`max` (`low`) |
 | `gpt-6.1-terra` | explicit id, `Unmeasured` | 500000 | `low`..`max` (`low`) |
 | `astra` → `gpt-6-astra` | ranked alias | 272000 | `low`..`max` (required) |
 | `sol` → `gpt-6.1-sol` | ranked alias | 500000 | `low`..`max` (required) |
 
-Name the three explicit-id rows by their exact id: they have no rank, never
+Name the four explicit-id rows by their exact id: they have no rank, never
 enter the lineup and are never alias targets, so `astra` and `sol` keep their
-ranked targets. `ultra`, listed by the cache, is refused on every row. The
-supported Codex CLI window is `0.172.0`..`0.174.x` (feature floor `0.163.0`,
-cutover `< 1.0.0`); see [docs/version-support-policy.md](docs/version-support-policy.md).
+ranked targets. Both `ultra` (sub-agent delegation mode) and `persistent`
+(24-hour persistent turn-budget autonomous mode), listed by the cache, are
+excluded from the ordered reasoning-depth vocabulary and refused on every row.
+The qualified Codex CLI window is `0.172.0`..`0.174.x` (feature floor `0.163.0`,
+cutover `< 1.0.0`; `0.177.3` is the observed catalog version in
+`models_cache.json` and runs in window mode); see
+[docs/version-support-policy.md](docs/version-support-policy.md).
 
 `BuildPlan` is the system dispatch site and `BuildLaunch` the legacy runtime
 dispatch site. There is no switch over system ids anywhere, and a static guard
